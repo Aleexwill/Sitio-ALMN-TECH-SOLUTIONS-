@@ -14,6 +14,7 @@ import {
 } from '@/lib/db';
 import { text } from '@/lib/form';
 import { ProjectLinks, WhatsAppNotify } from './project-links';
+import { ProjectSchedule } from './schedule';
 
 const STATUSES = Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[];
 
@@ -147,6 +148,8 @@ export function ProjectDetail({
           <WhatsAppNotify project={project} />
         </div>
       )}
+
+      <ProjectSchedule project={project} me={me} onChanged={onChanged} />
 
       <ProjectLinks project={project} me={me} />
 

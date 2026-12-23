@@ -2,13 +2,7 @@
 import { supabase } from './supabase';
 
 export type Role = 'admin' | 'funcionario' | 'cliente';
-export type ProjectStatus =
-  | 'solicitado'
-  | 'en_analisis'
-  | 'en_desarrollo'
-  | 'en_revision'
-  | 'entregado'
-  | 'cancelado';
+export type ProjectStatus = 'solicitado' | 'en_analisis' | 'en_desarrollo' | 'en_revision' | 'entregado' | 'cancelado';
 export type LeadStatus = 'nuevo' | 'contactado' | 'convertido' | 'descartado';
 
 export interface Profile {
@@ -34,6 +28,8 @@ export interface Project {
   description: string;
   service: string;
   status: ProjectStatus;
+  progress: number;
+  schedule_shared: boolean;
   created_at: string;
   updated_at: string;
   client?: Pick<Profile, 'full_name' | 'email' | 'company' | 'whatsapp_phone' | 'notify_whatsapp'> | null;
@@ -92,6 +88,7 @@ export const EVENT_LABEL: Record<string, string> = {
   novedad: 'Novedad',
   comentario_cliente: 'Comentario de cliente',
   enlace_compartido: 'Enlace compartido',
+  cronograma_compartido: 'Cronograma compartido',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -161,7 +158,10 @@ export async function createProject(p: Pick<Project, 'client_id' | 'title' | 'de
   check(await supabase().from('web_projects').insert(p));
 }
 
-export async function updateProject(id: string, fields: Partial<Pick<Project, 'status' | 'assigned_to'>>) {
+export async function updateProject(
+  id: string,
+  fields: Partial<Pick<Project, 'status' | 'assigned_to' | 'progress' | 'schedule_shared'>>,
+) {
   check(await supabase().from('web_projects').update(fields).eq('id', id));
 }
 
@@ -178,6 +178,104 @@ export async function listProjectUpdates(projectId: string) {
 
 export async function addProjectUpdate(u: Pick<ProjectUpdate, 'project_id' | 'author_id' | 'body' | 'internal'>) {
   check(await supabase().from('web_project_updates').insert(u));
+}
+
+// ---------- Cronograma ----------
+export type StageStatus = 'pendiente' | 'en_curso' | 'completada';
+
+export interface ScheduleItem {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string;
+  start_date: string; // YYYY-MM-DD
+  end_date: string;
+  status: StageStatus;
+  position: number;
+}
+
+export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
+  pendiente: 'Pendiente',
+  en_curso: 'En curso',
+  completada: 'Completada',
+};
+
+/** Etapas de uno o varios proyectos (RLS: el cliente solo ve cronogramas compartidos). */
+export async function listSchedule(projectIds: string[]) {
+  if (projectIds.length === 0) return [];
+  return check(
+    await supabase()
+      .from('web_schedule_items')
+      .select('id,project_id,title,description,start_date,end_date,status,position')
+      .in('project_id', projectIds)
+      .order('start_date')
+      .order('position')
+      .overrideTypes<ScheduleItem[], { merge: false }>(),
+  );
+}
+
+export async function addScheduleItem(
+  item: Pick<ScheduleItem, 'project_id' | 'title' | 'description' | 'start_date' | 'end_date'> & { created_by: string },
+) {
+  check(await supabase().from('web_schedule_items').insert(item));
+}
+
+export async function updateScheduleItem(
+  id: string,
+  fields: Partial<Pick<ScheduleItem, 'title' | 'description' | 'start_date' | 'end_date' | 'status'>>,
+) {
+  check(await supabase().from('web_schedule_items').update(fields).eq('id', id));
+}
+
+export async function deleteScheduleItem(id: string) {
+  check(await supabase().from('web_schedule_items').delete().eq('id', id));
+}
+
+const STAGE_WEIGHT: Record<StageStatus, number> = { pendiente: 0, en_curso: 50, completada: 100 };
+
+/** Mismo cálculo que la base (web_recalc_progress): promedio de completada 100, en curso 50, pendiente 0. */
+export function stagesProgress(items: Pick<ScheduleItem, 'status'>[]) {
+  if (items.length === 0) return null;
+  return Math.round(items.reduce((n, i) => n + STAGE_WEIGHT[i.status], 0) / items.length);
+}
+
+/** Avance mostrado: un proyecto entregado siempre cuenta como 100 %. */
+export function projectProgress(p: Pick<Project, 'status' | 'progress'>) {
+  return p.status === 'entregado' ? 100 : p.progress;
+}
+
+/** Fecha 'YYYY-MM-DD' → texto corto en español, sin corrimientos de zona horaria. */
+export function formatDay(day: string) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+// ---------- Alta de clientes (solo admin, vía Edge Function) ----------
+export interface NewClient {
+  email: string;
+  full_name: string;
+  company: string;
+  phone: string;
+  whatsapp_phone: string;
+}
+export interface NewClientResult {
+  id: string;
+  email: string;
+  existing: boolean;
+  password: string | null;
+  emailed: boolean;
+}
+
+export async function createClientAccount(c: NewClient): Promise<NewClientResult> {
+  const { data, error } = await supabase().functions.invoke<NewClientResult>('web-create-client', { body: c });
+  if (error) {
+    // El cuerpo del error trae el mensaje en español de la función.
+    const ctx = (error as { context?: Response }).context;
+    const body = ctx ? ((await ctx.json().catch(() => null)) as { error?: string } | null) : null;
+    throw new Error(body?.error ?? error.message);
+  }
+  if (!data) throw new Error('No pudimos crear el cliente.');
+  return data;
 }
 
 // ---------- Enlaces compartidos ----------
@@ -229,5 +327,9 @@ export async function updateLead(id: string, status: LeadStatus, handledBy: stri
 }
 
 export function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('es', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 }

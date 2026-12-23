@@ -5,20 +5,24 @@ import { MessageCircle, Plus, RefreshCw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
+import { ProgressBar } from '@/components/portal/schedule';
 import {
   LEAD_STATUS_LABEL,
   PROJECT_STATUS_LABEL,
   ROLE_LABEL,
   EVENT_LABEL,
+  createClientAccount,
   createProject,
   listNotifications,
   formatDate,
   listLeads,
   listProfiles,
   listProjects,
+  projectProgress,
   setProfileAccess,
   updateLead,
   type Lead,
+  type NewClientResult,
   type NotificationRow,
   type LeadStatus,
   type Profile,
@@ -27,7 +31,7 @@ import {
   type Role,
 } from '@/lib/db';
 import { text } from '@/lib/form';
-import { whatsappUrl } from '@/lib/whatsapp';
+import { normalizePhone, whatsappUrl } from '@/lib/whatsapp';
 import { solutions } from '@/lib/site';
 
 type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones';
@@ -49,7 +53,9 @@ export default function AdminPage() {
   if (state.status === 'no-access') {
     return (
       <PanelMessage title="Sin acceso">
-        <p>Tu cuenta no tiene permisos para el panel. <a href="/acceso">Volver</a></p>
+        <p>
+          Tu cuenta no tiene permisos para el panel. <a href="/acceso">Volver</a>
+        </p>
       </PanelMessage>
     );
   }
@@ -78,8 +84,16 @@ function AdminPanel({ me }: { me: Profile }) {
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'resumen', label: 'Resumen' },
-    { id: 'solicitudes', label: 'Solicitudes', count: data?.leads.filter((l) => l.status === 'nuevo').length },
-    { id: 'proyectos', label: 'Proyectos', count: data?.projects.filter((p) => p.status === 'solicitado').length },
+    {
+      id: 'solicitudes',
+      label: 'Solicitudes',
+      count: data?.leads.filter((l) => l.status === 'nuevo').length,
+    },
+    {
+      id: 'proyectos',
+      label: 'Proyectos',
+      count: data?.projects.filter((p) => p.status === 'solicitado').length,
+    },
     ...(me.role === 'admin'
       ? [
           { id: 'usuarios' as Tab, label: 'Usuarios' },
@@ -137,10 +151,18 @@ function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
   const active = data.projects.filter((p) => !['entregado', 'cancelado'].includes(p.status)).length;
   const byRole = (r: Role) => data.profiles.filter((p) => p.role === r).length;
   const cards = [
-    { label: 'Solicitudes nuevas', value: data.leads.filter((l) => l.status === 'nuevo').length, tab: 'solicitudes' as Tab },
+    {
+      label: 'Solicitudes nuevas',
+      value: data.leads.filter((l) => l.status === 'nuevo').length,
+      tab: 'solicitudes' as Tab,
+    },
     { label: 'Proyectos activos', value: active, tab: 'proyectos' as Tab },
     { label: 'Clientes', value: byRole('cliente'), tab: 'usuarios' as Tab },
-    { label: 'Equipo (admin + funcionarios)', value: byRole('admin') + byRole('funcionario'), tab: 'usuarios' as Tab },
+    {
+      label: 'Equipo (admin + funcionarios)',
+      value: byRole('admin') + byRole('funcionario'),
+      tab: 'usuarios' as Tab,
+    },
   ];
   return (
     <>
@@ -160,7 +182,11 @@ function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
             <div key={s} className="status-bar">
               <StatusBadge status={s} />
               <div className="bar">
-                <i style={{ width: `${data.projects.length ? (n / data.projects.length) * 100 : 0}%` }} />
+                <i
+                  style={{
+                    width: `${data.projects.length ? (n / data.projects.length) * 100 : 0}%`,
+                  }}
+                />
               </div>
               <span>{n}</span>
             </div>
@@ -363,11 +389,12 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
                     {p.assignee && ` · Responsable: ${p.assignee.full_name || p.assignee.email}`}
                   </span>
                 </div>
+                <span className="card-progress">
+                  <ProgressBar value={projectProgress(p)} />
+                </span>
                 <StatusBadge status={p.status} />
               </button>
-              {open === p.id && (
-                <ProjectDetail project={p} me={me} staff={staff} onChanged={() => void onChanged()} />
-              )}
+              {open === p.id && <ProjectDetail project={p} me={me} staff={staff} onChanged={() => void onChanged()} />}
             </li>
           ))}
         </ul>
@@ -409,9 +436,10 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
           </select>
         </label>
       </div>
+      <NewClientForm onCreated={onChanged} />
       <p className="muted small">
-        Las personas se registran en <code>/acceso</code> como clientes. Desde aquí puedes cambiarles el rol a
-        funcionario o administrador, o desactivar su acceso.
+        Los clientes también pueden registrarse solos en <code>/acceso</code>. Desde aquí puedes cambiar el rol a
+        funcionario o administrador, o desactivar un acceso.
       </p>
       {error && <p className="form-msg form-msg-error">{error}</p>}
       <div className="table-wrap">
@@ -526,5 +554,153 @@ function Notifications() {
         </div>
       )}
     </section>
+  );
+}
+
+// ---------- Alta de clientes (solo admin) ----------
+function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<(NewClientResult & { name: string; whatsapp: string }) | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const rawWa = text(f, 'whatsapp_phone');
+    const whatsapp = normalizePhone(rawWa);
+    setError('');
+    if (rawWa && !whatsapp) {
+      setError('Revisa el WhatsApp: usa el formato internacional, por ejemplo +54 9 11 2233 4455.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const name = text(f, 'full_name');
+      const res = await createClientAccount({
+        email: text(f, 'email'),
+        full_name: name,
+        company: text(f, 'company'),
+        phone: text(f, 'phone'),
+        whatsapp_phone: whatsapp,
+      });
+      setDone({ ...res, name, whatsapp });
+      setCopied(false);
+      await onCreated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos crear el cliente.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const accessText = done
+    ? done.password
+      ? `Hola ${done.name.split(' ')[0]}, te creamos el acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nEmail: ${done.email}\nContraseña temporal: ${done.password}\nAl ingresar te pediremos elegir una nueva.`
+      : `Hola ${done.name.split(' ')[0]}, te dimos acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nIngresa con tu email ${done.email} y tu contraseña habitual.`
+    : '';
+
+  if (!open) {
+    return (
+      <div className="toolbar">
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
+          <Plus size={16} /> Nuevo cliente
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card new-client">
+      {done ? (
+        <div className="new-client-done">
+          <p className="form-msg form-msg-ok">
+            {done.existing ? 'Le dimos acceso al portal a una cuenta existente.' : 'Cliente creado.'}{' '}
+            {done.emailed
+              ? 'Le enviamos un email de bienvenida.'
+              : 'No se pudo enviar el email de bienvenida: compártele el acceso.'}
+          </p>
+          {done.password && (
+            <p>
+              Contraseña temporal: <code className="temp-pass">{done.password}</code>
+              <br />
+              <small className="muted">Solo se muestra ahora. El cliente deberá cambiarla en su primer ingreso.</small>
+            </p>
+          )}
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void navigator.clipboard.writeText(accessText).then(() => setCopied(true))}
+            >
+              {copied ? 'Copiado' : 'Copiar acceso'}
+            </button>
+            {done.whatsapp && (
+              <a
+                className="btn btn-wa btn-sm"
+                href={whatsappUrl(done.whatsapp, accessText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle size={16} /> Enviar por WhatsApp
+              </a>
+            )}
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setDone(null)}>
+              Crear otro
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setDone(null);
+                setOpen(false);
+              }}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="form-grid" onSubmit={submit}>
+          <h4 className="detail-h span-2">Nuevo cliente</h4>
+          <label className="field">
+            <span>Nombre completo</span>
+            <input name="full_name" required minLength={2} maxLength={120} autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input name="email" type="email" required maxLength={254} autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>Empresa (opcional)</span>
+            <input name="company" maxLength={120} autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>Teléfono (opcional)</span>
+            <input name="phone" type="tel" maxLength={40} autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>WhatsApp (opcional)</span>
+            <input
+              name="whatsapp_phone"
+              type="tel"
+              maxLength={20}
+              placeholder="+54 9 11 2233 4455"
+              autoComplete="off"
+            />
+          </label>
+          <div className="span-2 form-actions">
+            {error && <span className="form-msg form-msg-error">{error}</span>}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              {busy ? 'Creando…' : 'Crear cliente'}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

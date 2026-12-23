@@ -94,6 +94,12 @@ function render(job: Job, site: string) {
         lines: [`${name}, compartimos “${p.link_title}” en tu proyecto “${p.title}”.`],
         cta: ['Ver enlaces del proyecto', portal],
       };
+    case 'cronograma_compartido':
+      return {
+        subject: `Ya puedes ver el cronograma de “${p.title}”`,
+        lines: [`${name}, compartimos contigo el cronograma de tu proyecto “${p.title}”, con sus etapas, fechas y avance.`],
+        cta: ['Ver cronograma', `${site}/portal?vista=cronograma&proyecto=${encodeURIComponent(p.project_id ?? '')}`],
+      };
     default:
       return null;
   }
