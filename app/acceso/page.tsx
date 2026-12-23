@@ -28,7 +28,11 @@ export default function AccesoPage() {
 
   // Sesión válida → al panel que corresponde por rol.
   useEffect(() => {
-    if (state.status === 'ready' && mode !== 'nueva-clave') window.location.replace(homeFor(state.profile.role));
+    if (state.status !== 'ready' || mode === 'nueva-clave') return;
+    // Vuelve a la página que pidió el login (solo rutas internas).
+    const next = new URLSearchParams(window.location.search).get('next') ?? '';
+    const safe = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\');
+    window.location.replace(safe ? next : homeFor(state.profile.role));
   }, [state, mode]);
 
   async function submit(e: SyntheticEvent<HTMLFormElement>) {

@@ -100,10 +100,36 @@ select date_trunc('month', created_at)::date as mes, count(*) from public.web_co
 group by 1 order by 1 desc;
 
 -- =========================================================
--- 4. MANTENIMIENTO
+-- 4. NOTIFICACIONES
 -- =========================================================
 
--- 4.1 Borrar los datos de prueba (usuarios qa-*@almn-test.dev)
+-- 4.1 Dominio del sitio (para los enlaces de los emails) y remitente
+insert into public.web_settings values ('site_url', 'https://<tu-dominio>')
+  on conflict (key) do update set value = excluded.value;
+insert into public.web_settings values ('notify_from', 'ALMN Projects <notificaciones@<tu-dominio>>')
+  on conflict (key) do update set value = excluded.value;
+
+-- 4.2 Estado de la cola
+select status, count(*) from public.web_notifications group by status;
+
+-- 4.3 Últimos errores de envío
+select n.event, p.email, n.attempts, n.last_error, n.created_at
+from public.web_notifications n join public.web_profiles p on p.id = n.recipient_id
+where n.status = 'error' order by n.created_at desc limit 20;
+
+-- 4.4 Reintentar los que fallaron y despertar al notificador
+update public.web_notifications set status = 'pendiente', attempts = 0 where status = 'error';
+select public.web_kick_notifier();
+
+-- 4.5 Clientes que aceptaron avisos por WhatsApp
+select full_name, email, '+' || whatsapp_phone as whatsapp, whatsapp_opt_in_at
+from public.web_profiles where notify_whatsapp and whatsapp_phone <> '' order by full_name;
+
+-- =========================================================
+-- 5. MANTENIMIENTO
+-- =========================================================
+
+-- 5.1 Borrar los datos de prueba (usuarios qa-*@almn-test.dev)
 delete from public.web_projects where client_id in
   (select id from public.web_profiles where email like 'qa-%@almn-test.dev');
 delete from public.web_contact_requests where email like 'qa-%@almn-test.dev';

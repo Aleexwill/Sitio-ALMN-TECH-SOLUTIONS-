@@ -39,3 +39,24 @@ Los permisos se aplican en la base con RLS, no solo en la interfaz.
 
 Las personas se registran en `/acceso` como clientes; un admin les cambia el rol desde el panel.
 El primer admin se crea con la consulta 1.1 de `supabase/queries.sql`.
+
+## Notificaciones
+
+**Email (Resend), automático.** Cada evento (solicitud nueva, cliente registrado, proyecto solicitado o creado,
+cambio de estado, asignación, novedad, comentario del cliente, enlace compartido) se encola en
+`web_notifications` y la Edge Function `web-notify` lo envía con Resend. Cada usuario puede desactivar
+los emails desde su portal. El registro se ve en `/admin` → Notificaciones (solo admin).
+
+Configuración (una sola vez):
+1. En Resend, verificar el dominio de envío.
+2. Supabase → Edge Functions → Secrets: `RESEND_API_KEY` (y opcionalmente `NOTIFY_FROM`).
+3. Consultas 4.1 de `supabase/queries.sql`: dominio del sitio y remitente.
+
+Mientras falte algo de esto, los avisos quedan en cola y salen después (consulta 4.4).
+
+**WhatsApp, sin costo.** El cliente activa los avisos y carga su número en su portal (queda registrado su consentimiento).
+En `/admin`, cada proyecto tiene el botón "Avisar por WhatsApp", que abre el chat con el mensaje y el enlace
+directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Responder por WhatsApp".
+
+**Enlaces directos y compartidos.** Los avisos llevan a `/portal?proyecto=<id>` (si no hay sesión, pasa por
+`/acceso` y vuelve). En cada proyecto, el equipo comparte enlaces (entregas, demos, carpetas) que el cliente ve en su portal.

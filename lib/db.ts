@@ -19,6 +19,10 @@ export interface Profile {
   phone: string;
   role: Role;
   active: boolean;
+  notify_email: boolean;
+  notify_whatsapp: boolean;
+  whatsapp_phone: string;
+  whatsapp_opt_in_at: string | null;
   created_at: string;
 }
 
@@ -32,7 +36,7 @@ export interface Project {
   status: ProjectStatus;
   created_at: string;
   updated_at: string;
-  client?: Pick<Profile, 'full_name' | 'email' | 'company'> | null;
+  client?: Pick<Profile, 'full_name' | 'email' | 'company' | 'whatsapp_phone' | 'notify_whatsapp'> | null;
   assignee?: Pick<Profile, 'full_name' | 'email'> | null;
 }
 
@@ -52,10 +56,43 @@ export interface Lead {
   company: string;
   email: string;
   message: string;
+  whatsapp_phone: string;
   status: LeadStatus;
   handled_by: string | null;
   created_at: string;
 }
+
+export interface ProjectLink {
+  id: string;
+  project_id: string;
+  added_by: string;
+  title: string;
+  url: string;
+  created_at: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  event: string;
+  status: 'pendiente' | 'enviando' | 'enviado' | 'error';
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  sent_at: string | null;
+  recipient?: Pick<Profile, 'full_name' | 'email'> | null;
+}
+
+export const EVENT_LABEL: Record<string, string> = {
+  lead_nuevo: 'Solicitud nueva',
+  cliente_nuevo: 'Cliente registrado',
+  solicitud_proyecto: 'Proyecto solicitado',
+  proyecto_creado: 'Proyecto creado',
+  estado_proyecto: 'Cambio de estado',
+  proyecto_asignado: 'Proyecto asignado',
+  novedad: 'Novedad',
+  comentario_cliente: 'Comentario de cliente',
+  enlace_compartido: 'Enlace compartido',
+};
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Administrador',
@@ -80,7 +117,7 @@ export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
 };
 
 const PROJECT_SELECT =
-  '*, client:web_profiles!web_projects_client_id_fkey(full_name,email,company), assignee:web_profiles!web_projects_assigned_to_fkey(full_name,email)';
+  '*, client:web_profiles!web_projects_client_id_fkey(full_name,email,company,whatsapp_phone,notify_whatsapp), assignee:web_profiles!web_projects_assigned_to_fkey(full_name,email)';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -92,7 +129,12 @@ export async function getMyProfile(userId: string) {
   return check(await supabase().from('web_profiles').select('*').eq('id', userId).maybeSingle<Profile>());
 }
 
-export async function updateMyProfile(userId: string, fields: Pick<Profile, 'full_name' | 'company' | 'phone'>) {
+export type MyProfileFields = Pick<
+  Profile,
+  'full_name' | 'company' | 'phone' | 'notify_email' | 'notify_whatsapp' | 'whatsapp_phone' | 'whatsapp_opt_in_at'
+>;
+
+export async function updateMyProfile(userId: string, fields: Partial<MyProfileFields>) {
   check(await supabase().from('web_profiles').update(fields).eq('id', userId));
 }
 
@@ -138,8 +180,40 @@ export async function addProjectUpdate(u: Pick<ProjectUpdate, 'project_id' | 'au
   check(await supabase().from('web_project_updates').insert(u));
 }
 
+// ---------- Enlaces compartidos ----------
+export async function listProjectLinks(projectId: string) {
+  return check(
+    await supabase()
+      .from('web_project_links')
+      .select('*')
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false })
+      .overrideTypes<ProjectLink[], { merge: false }>(),
+  );
+}
+
+export async function addProjectLink(l: Pick<ProjectLink, 'project_id' | 'added_by' | 'title' | 'url'>) {
+  check(await supabase().from('web_project_links').insert(l));
+}
+
+export async function deleteProjectLink(id: string) {
+  check(await supabase().from('web_project_links').delete().eq('id', id));
+}
+
+// ---------- Registro de notificaciones (solo admin) ----------
+export async function listNotifications(limit = 100) {
+  return check(
+    await supabase()
+      .from('web_notifications')
+      .select('id,event,status,attempts,last_error,created_at,sent_at,recipient:web_profiles(full_name,email)')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+      .overrideTypes<NotificationRow[], { merge: false }>(),
+  );
+}
+
 // ---------- Solicitudes de contacto ----------
-export async function sendContactRequest(r: Pick<Lead, 'name' | 'company' | 'email' | 'message'>) {
+export async function sendContactRequest(r: Pick<Lead, 'name' | 'company' | 'email' | 'message' | 'whatsapp_phone'>) {
   // Sin .select(): el público puede insertar pero no leer.
   check(await supabase().from('web_contact_requests').insert(r));
 }

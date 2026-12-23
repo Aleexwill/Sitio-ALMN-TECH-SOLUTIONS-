@@ -610,3 +610,105 @@ li.card:has(.card-toggle) {
     flex-direction: column;
   }
 }
+
+/* Enlaces compartidos y WhatsApp */
+.links {
+  display: grid;
+  gap: 12px;
+}
+.links-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.links-form {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  align-items: end;
+  gap: 12px;
+}
+.links-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.links-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+}
+.links-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cyan);
+  overflow-wrap: anywhere;
+}
+.links-list time {
+  margin-left: auto;
+  font: 12px var(--font-mono);
+  white-space: nowrap;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  color: #ff9a9a;
+  border-color: #ff9a9a;
+}
+.btn-wa {
+  background: #1f9d55;
+  color: #fff;
+  justify-self: start;
+}
+.btn-wa:hover {
+  background: #23b261;
+}
+.detail-wa {
+  display: flex;
+}
+.wa-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.prefs {
+  display: grid;
+  gap: 10px;
+}
+.notif-status-enviado {
+  color: #7ee2a8;
+}
+.notif-status-error {
+  color: #ff9a9a;
+}
+.notif-status-pendiente,
+.notif-status-enviando {
+  color: #ffd27a;
+}
+@media (max-width: 860px) {
+  .links-form {
+    grid-template-columns: 1fr;
+  }
+  .links-list li {
+    flex-wrap: wrap;
+  }
+}

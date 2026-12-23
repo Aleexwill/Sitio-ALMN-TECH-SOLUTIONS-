@@ -13,6 +13,7 @@ import {
   type ProjectUpdate,
 } from '@/lib/db';
 import { text } from '@/lib/form';
+import { ProjectLinks, WhatsAppNotify } from './project-links';
 
 const STATUSES = Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[];
 
@@ -140,6 +141,14 @@ export function ProjectDetail({
           </label>
         </div>
       )}
+
+      {isStaff && (
+        <div className="detail-wa">
+          <WhatsAppNotify project={project} />
+        </div>
+      )}
+
+      <ProjectLinks project={project} me={me} />
 
       <h4 className="detail-h">Bitácora</h4>
       {updates === null ? (

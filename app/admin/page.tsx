@@ -1,7 +1,7 @@
 'use client';
 import '../panel.css';
 import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { MessageCircle, Plus, RefreshCw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
@@ -9,7 +9,9 @@ import {
   LEAD_STATUS_LABEL,
   PROJECT_STATUS_LABEL,
   ROLE_LABEL,
+  EVENT_LABEL,
   createProject,
+  listNotifications,
   formatDate,
   listLeads,
   listProfiles,
@@ -17,6 +19,7 @@ import {
   setProfileAccess,
   updateLead,
   type Lead,
+  type NotificationRow,
   type LeadStatus,
   type Profile,
   type Project,
@@ -24,9 +27,10 @@ import {
   type Role,
 } from '@/lib/db';
 import { text } from '@/lib/form';
+import { whatsappUrl } from '@/lib/whatsapp';
 import { solutions } from '@/lib/site';
 
-type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios';
+type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones';
 
 interface Data {
   projects: Project[];
@@ -76,7 +80,12 @@ function AdminPanel({ me }: { me: Profile }) {
     { id: 'resumen', label: 'Resumen' },
     { id: 'solicitudes', label: 'Solicitudes', count: data?.leads.filter((l) => l.status === 'nuevo').length },
     { id: 'proyectos', label: 'Proyectos', count: data?.projects.filter((p) => p.status === 'solicitado').length },
-    ...(me.role === 'admin' ? [{ id: 'usuarios' as Tab, label: 'Usuarios' }] : []),
+    ...(me.role === 'admin'
+      ? [
+          { id: 'usuarios' as Tab, label: 'Usuarios' },
+          { id: 'notificaciones' as Tab, label: 'Notificaciones' },
+        ]
+      : []),
   ];
 
   return (
@@ -114,8 +123,10 @@ function AdminPanel({ me }: { me: Profile }) {
         <Leads leads={data.leads} me={me} onChanged={load} />
       ) : tab === 'proyectos' ? (
         <Projects data={data} me={me} onChanged={load} />
-      ) : (
+      ) : tab === 'usuarios' ? (
         <Users profiles={data.profiles} me={me} onChanged={load} />
+      ) : (
+        <Notifications />
       )}
     </PanelShell>
   );
@@ -210,6 +221,19 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
                 <time className="muted">{formatDate(l.created_at)}</time>
               </div>
               <p className="card-body">{l.message}</p>
+              {l.whatsapp_phone && (
+                <a
+                  className="btn btn-wa btn-sm lead-wa"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={whatsappUrl(
+                    l.whatsapp_phone,
+                    `Hola ${l.name.split(' ')[0]}, te escribimos de ALMN Projects por tu consulta en nuestro sitio.`,
+                  )}
+                >
+                  <MessageCircle size={16} /> Responder por WhatsApp
+                </a>
+              )}
               <label className="field field-inline">
                 <span>Estado</span>
                 <select value={l.status} onChange={(e) => void change(l.id, e.target.value as LeadStatus)}>
@@ -442,6 +466,65 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
           </tbody>
         </table>
       </div>
+    </section>
+  );
+}
+
+// ---------- Registro de notificaciones (solo admin) ----------
+function Notifications() {
+  const [rows, setRows] = useState<NotificationRow[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    listNotifications()
+      .then(setRows)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No pudimos cargar el registro.'));
+  }, []);
+
+  return (
+    <section>
+      <div className="toolbar">
+        <h3 className="panel-h">Notificaciones por email</h3>
+      </div>
+      <p className="muted small">
+        Avisos automáticos enviados con Resend. Los pendientes salen solos cuando la clave de Resend y el dominio del
+        sitio están configurados.
+      </p>
+      {error && <p className="form-msg form-msg-error">{error}</p>}
+      {rows === null ? (
+        !error && <p className="muted">Cargando…</p>
+      ) : rows.length === 0 ? (
+        <p className="empty">Todavía no hay notificaciones.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Evento</th>
+                <th>Destinatario</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((n) => (
+                <tr key={n.id}>
+                  <td>{EVENT_LABEL[n.event] ?? n.event}</td>
+                  <td>
+                    <strong>{n.recipient?.full_name || '—'}</strong>
+                    <span className="muted">{n.recipient?.email}</span>
+                  </td>
+                  <td>{formatDate(n.created_at)}</td>
+                  <td>
+                    <span className={`notif-status-${n.status}`}>{n.status}</span>
+                    {n.last_error && <small className="muted"> · {n.last_error.slice(0, 80)}</small>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

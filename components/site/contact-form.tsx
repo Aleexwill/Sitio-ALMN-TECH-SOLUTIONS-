@@ -3,6 +3,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { sendContactRequest } from '@/lib/db';
 import { text } from '@/lib/form';
+import { normalizePhone } from '@/lib/whatsapp';
 
 type State = 'idle' | 'sending' | 'sent' | 'error';
 
@@ -21,6 +22,7 @@ export function ContactForm() {
         company: field('empresa'),
         email: field('email'),
         message: field('mensaje'),
+        whatsapp_phone: normalizePhone(field('whatsapp')),
       });
       form.reset();
       setState('sent');
@@ -45,6 +47,16 @@ export function ContactForm() {
         <label>
           <span>&gt; email</span>
           <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="tu@email.com" />
+        </label>
+        <label>
+          <span>&gt; whatsapp</span>
+          <input
+            name="whatsapp"
+            type="tel"
+            maxLength={20}
+            autoComplete="tel"
+            placeholder="Opcional, con código de país: +54 9 11 2233 4455"
+          />
         </label>
         <label>
           <span>&gt; empresa</span>

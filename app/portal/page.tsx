@@ -1,19 +1,23 @@
 'use client';
 import '../panel.css';
-import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { homeFor, useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { createProject, listProjects, updateMyProfile, type Profile, type Project } from '@/lib/db';
 import { text } from '@/lib/form';
+import { normalizePhone } from '@/lib/whatsapp';
 import { solutions } from '@/lib/site';
 
 export default function PortalPage() {
   const state = useSession();
 
   useEffect(() => {
-    if (state.status === 'signed-out') window.location.replace('/acceso');
+    if (state.status === 'signed-out') {
+      const next = window.location.pathname + window.location.search;
+      window.location.replace(`/acceso?next=${encodeURIComponent(next)}`);
+    }
     if (state.status === 'ready' && state.profile.role !== 'cliente') window.location.replace(homeFor(state.profile.role));
   }, [state]);
 
@@ -30,7 +34,8 @@ export default function PortalPage() {
 
 function ClientPortal({ me }: { me: Profile }) {
   const [projects, setProjects] = useState<Project[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  // Enlace directo desde un email o WhatsApp: /portal?proyecto=<id>
+  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get('proyecto'));
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -46,6 +51,14 @@ function ClientPortal({ me }: { me: Profile }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Lleva la vista al proyecto del enlace directo una sola vez, al cargar la lista.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current || projects === null || open === null) return;
+    scrolled.current = true;
+    document.getElementById(`proyecto-${open}`)?.scrollIntoView({ block: 'start' });
+  }, [projects, open]);
 
   async function request(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -122,7 +135,7 @@ function ClientPortal({ me }: { me: Profile }) {
       ) : (
         <ul className="cards">
           {projects.map((p) => (
-            <li key={p.id} className={`card ${open === p.id ? 'is-open' : ''}`}>
+            <li key={p.id} id={`proyecto-${p.id}`} className={`card ${open === p.id ? 'is-open' : ''}`}>
               <button
                 type="button"
                 className="card-toggle"
@@ -154,7 +167,21 @@ function ProfileForm({ me }: { me: Profile }) {
     const f = new FormData(e.currentTarget);
     const get = (k: string) => text(f, k);
     try {
-      await updateMyProfile(me.id, { full_name: get('full_name'), company: get('company'), phone: get('phone') });
+      const rawWa = get('whatsapp_phone');
+      const whatsapp = normalizePhone(rawWa);
+      if (rawWa && !whatsapp) throw new Error('Revisa el WhatsApp: usa el formato internacional, por ejemplo +54 9 11 2233 4455.');
+      const wantsWa = f.get('notify_whatsapp') === 'on';
+      if (wantsWa && !whatsapp) throw new Error('Para recibir avisos por WhatsApp indica tu número.');
+      await updateMyProfile(me.id, {
+        full_name: get('full_name'),
+        company: get('company'),
+        phone: get('phone'),
+        whatsapp_phone: whatsapp,
+        notify_email: f.get('notify_email') === 'on',
+        notify_whatsapp: wantsWa,
+        // Registro del consentimiento: se guarda la primera vez que lo activa.
+        whatsapp_opt_in_at: wantsWa ? (me.whatsapp_opt_in_at ?? new Date().toISOString()) : null,
+      });
       setMsg({ kind: 'ok', text: 'Datos guardados.' });
     } catch (err) {
       setMsg({ kind: 'error', text: err instanceof Error ? err.message : 'No pudimos guardar tus datos.' });
@@ -181,6 +208,27 @@ function ProfileForm({ me }: { me: Profile }) {
           <span>Teléfono</span>
           <input name="phone" defaultValue={me.phone} maxLength={40} autoComplete="tel" />
         </label>
+        <label className="field">
+          <span>WhatsApp</span>
+          <input
+            name="whatsapp_phone"
+            type="tel"
+            defaultValue={me.whatsapp_phone ? `+${me.whatsapp_phone}` : ''}
+            maxLength={20}
+            placeholder="+54 9 11 2233 4455"
+          />
+          <small>Con código de país.</small>
+        </label>
+        <div className="field prefs">
+          <span>Avisos</span>
+          <label className="check">
+            <input type="checkbox" name="notify_email" defaultChecked={me.notify_email} /> Recibir avisos por email
+          </label>
+          <label className="check">
+            <input type="checkbox" name="notify_whatsapp" defaultChecked={me.notify_whatsapp} /> Acepto recibir avisos
+            de mis proyectos por WhatsApp
+          </label>
+        </div>
         <div className="span-2 form-actions">
           {msg && <span className={`form-msg form-msg-${msg.kind}`}>{msg.text}</span>}
           <button type="submit" className="btn btn-primary btn-sm">
