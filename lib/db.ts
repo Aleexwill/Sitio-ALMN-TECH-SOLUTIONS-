@@ -375,6 +375,11 @@ export async function listNotifications(limit = 100) {
   );
 }
 
+/** Vuelve a poner en cola los avisos con error (todos o los indicados). Devuelve cuántos. */
+export async function retryNotifications(ids?: string[]) {
+  return check(await supabase().rpc('web_retry_notifications', ids ? { p_ids: ids } : {})) as number;
+}
+
 // ---------- Solicitudes de contacto ----------
 export async function sendContactRequest(r: Pick<Lead, 'name' | 'company' | 'email' | 'message' | 'whatsapp_phone'>) {
   // Sin .select(): el público puede insertar pero no leer.

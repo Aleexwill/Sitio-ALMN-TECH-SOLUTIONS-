@@ -1,7 +1,7 @@
 'use client';
 import '../panel.css';
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { KeyRound, MessageCircle, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { KeyRound, MessageCircle, Pencil, Plus, RefreshCw, RotateCcw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
@@ -19,6 +19,7 @@ import {
   saveSetting,
   createProject,
   listNotifications,
+  retryNotifications,
   formatDate,
   listLeads,
   listProfiles,
@@ -617,25 +618,79 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
 }
 
 // ---------- Registro de notificaciones (solo admin) ----------
+const NOTIF_STATUS_LABEL: Record<NotificationRow['status'], string> = {
+  pendiente: 'Pendiente',
+  enviando: 'Enviando',
+  enviado: 'Enviado',
+  error: 'Error',
+};
+
 function Notifications() {
   const [rows, setRows] = useState<NotificationRow[] | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setRows(await listNotifications());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pudimos cargar el registro.');
+    }
+  }, []);
 
   useEffect(() => {
-    listNotifications()
-      .then(setRows)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No pudimos cargar el registro.'));
-  }, []);
+    void load();
+  }, [load]);
+
+  async function retry(ids?: string[]) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const n = await retryNotifications(ids);
+      setNotice(n === 1 ? 'Reintentando 1 aviso…' : `Reintentando ${n} avisos…`);
+      await load();
+      // El envío tarda unos segundos: vuelve a leer el resultado.
+      await new Promise((r) => setTimeout(r, 4000));
+      await load();
+      setNotice('Reintento terminado. Revisa el estado de cada aviso.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pudimos reintentar.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const failed = rows?.filter((n) => n.status === 'error').length ?? 0;
 
   return (
     <section>
       <div className="toolbar">
         <h3 className="panel-h">Notificaciones por email</h3>
+        <div className="toolbar-actions">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()} disabled={busy}>
+            <RefreshCw size={15} /> Actualizar
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => void retry()}
+            disabled={busy || failed === 0}
+          >
+            <RotateCcw size={15} /> Reintentar fallidos{failed > 0 ? ` (${failed})` : ''}
+          </button>
+        </div>
       </div>
       <p className="muted small">
-        Avisos automáticos enviados con Resend. Los pendientes salen solos cuando la clave de Resend y el dominio del
-        sitio están configurados.
+        Avisos automáticos enviados con Resend. Los que fallaron no se reenvían solos: corrige la causa (por ejemplo,
+        verifica tu dominio y el remitente en Configuración) y usa Reintentar.
       </p>
+      {notice && (
+        <p className="form-msg form-msg-ok" role="status">
+          {notice}
+        </p>
+      )}
       {error && <p className="form-msg form-msg-error">{error}</p>}
       {rows === null ? (
         !error && <p className="muted">Cargando…</p>
@@ -650,6 +705,9 @@ function Notifications() {
                 <th>Destinatario</th>
                 <th>Fecha</th>
                 <th>Estado</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -662,8 +720,20 @@ function Notifications() {
                   </td>
                   <td>{formatDate(n.created_at)}</td>
                   <td>
-                    <span className={`notif-status-${n.status}`}>{n.status}</span>
-                    {n.last_error && <small className="muted"> · {n.last_error.slice(0, 80)}</small>}
+                    <span className={`notif-status-${n.status}`}>{NOTIF_STATUS_LABEL[n.status]}</span>
+                    {n.last_error && <small className="muted notif-error"> · {emailErrorText(n.last_error)}</small>}
+                  </td>
+                  <td>
+                    {n.status === 'error' && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={busy}
+                        onClick={() => void retry([n.id])}
+                      >
+                        Reintentar
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
