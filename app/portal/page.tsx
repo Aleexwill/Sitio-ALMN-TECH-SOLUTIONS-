@@ -11,13 +11,15 @@ import {
   formatDate,
   formatDay,
   listProjects,
+  listPhases,
   listSchedule,
   projectProgress,
   type Profile,
   type Project,
+  type ProjectPhase,
   type ScheduleItem,
 } from '@/lib/db';
-import { ProgressBar, StageBadge, Timeline } from '@/components/portal/schedule';
+import { PhaseSteps, ProgressBar, StageBadge, Timeline } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
 import { text } from '@/lib/form';
 import { solutions } from '@/lib/site';
@@ -62,6 +64,7 @@ function ClientPortal({ me }: { me: Profile }) {
   const params = new URLSearchParams(window.location.search);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
+  const [phases, setPhases] = useState<ProjectPhase[]>([]);
   // Enlace directo desde un email o WhatsApp: /portal?proyecto=<id>&vista=cronograma
   const [open, setOpen] = useState<string | null>(() => params.get('proyecto'));
   const [view, setView] = useState<View>(() => {
@@ -74,8 +77,10 @@ function ClientPortal({ me }: { me: Profile }) {
   const load = useCallback(async () => {
     try {
       const list = await listProjects({ clientId: me.id });
-      const items = await listSchedule(list.filter((p) => p.schedule_shared).map((p) => p.id));
+      const sharedIds = list.filter((p) => p.schedule_shared).map((p) => p.id);
+      const [items, f] = await Promise.all([listSchedule(sharedIds), listPhases(sharedIds)]);
       setSchedule(items);
+      setPhases(f);
       setProjects(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No pudimos cargar tus proyectos.');
@@ -133,7 +138,7 @@ function ClientPortal({ me }: { me: Profile }) {
       ) : view === 'tablero' ? (
         <ClientBoard projects={projects} schedule={schedule} go={goTo} />
       ) : view === 'cronograma' ? (
-        <ClientSchedule projects={projects} schedule={schedule} />
+        <ClientSchedule projects={projects} schedule={schedule} phases={phases} />
       ) : (
         <ClientProjects me={me} projects={projects} open={open} setOpen={setOpen} reload={load} />
       )}
@@ -196,7 +201,10 @@ function ClientSummary({
                   <div>
                     <strong>{i.title}</strong>
                     <span className="muted small">
-                      {title(i.project_id)} · {formatDay(i.start_date)} → {formatDay(i.end_date)}
+                      {title(i.project_id)} ·{' '}
+                      {i.start_date
+                        ? `${formatDay(i.start_date)} → ${formatDay(i.end_date ?? i.start_date)}`
+                        : 'Sin fecha'}
                     </span>
                   </div>
                   <StageBadge status={i.status} />
@@ -244,7 +252,10 @@ function ClientBoard({
       {ordered.map((p) => {
         const stages = schedule.filter((i) => i.project_id === p.id);
         const current = stages.find((i) => i.status === 'en_curso') ?? stages.find((i) => i.status === 'pendiente');
-        const last = stages.length ? stages[stages.length - 1].end_date : null;
+        const last = stages.reduce<string | null>(
+          (m, i) => (i.end_date && (!m || i.end_date > m) ? i.end_date : m),
+          null,
+        );
         return (
           <li key={p.id} className="board-card">
             <div className="board-head">
@@ -289,7 +300,15 @@ function ClientBoard({
 }
 
 // ---------- Cronograma ----------
-function ClientSchedule({ projects, schedule }: { projects: Project[]; schedule: ScheduleItem[] }) {
+function ClientSchedule({
+  projects,
+  schedule,
+  phases,
+}: {
+  projects: Project[];
+  schedule: ScheduleItem[];
+  phases: ProjectPhase[];
+}) {
   const shared = projects.filter((p) => p.schedule_shared);
   if (shared.length === 0) {
     return <p className="empty">Cuando el equipo comparta el cronograma de un proyecto, lo verás aquí.</p>;
@@ -303,7 +322,14 @@ function ClientSchedule({ projects, schedule }: { projects: Project[]; schedule:
             <StatusBadge status={p.status} />
           </div>
           <ProgressBar value={projectProgress(p)} />
-          <Timeline items={schedule.filter((i) => i.project_id === p.id)} />
+          <PhaseSteps
+            phases={phases.filter((f) => f.project_id === p.id)}
+            items={schedule.filter((i) => i.project_id === p.id)}
+          />
+          <Timeline
+            items={schedule.filter((i) => i.project_id === p.id)}
+            phases={phases.filter((f) => f.project_id === p.id)}
+          />
         </section>
       ))}
     </div>

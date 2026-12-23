@@ -106,6 +106,17 @@ function render(job: Job, site: string) {
         ],
         cta: ['Ver cronograma', `${site}/portal?vista=cronograma&proyecto=${encodeURIComponent(p.project_id ?? '')}`],
       };
+    case 'modulo_completado':
+      return {
+        subject: `Completamos el módulo “${p.phase_title}” de “${p.title}”`,
+        lines: [
+          `${name}, terminamos el módulo “${p.phase_title}” de tu proyecto “${p.title}”.`,
+          p.next_title
+            ? `Ya comenzamos con el siguiente: “${p.next_title}”. Puedes seguir su avance en el cronograma.`
+            : 'Puedes ver el detalle y el avance en el cronograma.',
+        ],
+        cta: ['Ver cronograma', `${site}/portal?vista=cronograma&proyecto=${encodeURIComponent(p.project_id ?? '')}`],
+      };
     case 'documento_compartido':
       return {
         subject: `Nuevo documento en “${p.title}”: ${p.doc_title}`,
