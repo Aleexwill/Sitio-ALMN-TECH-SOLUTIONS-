@@ -60,3 +60,21 @@ directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Respond
 
 **Enlaces directos y compartidos.** Los avisos llevan a `/portal?proyecto=<id>` (si no hay sesión, pasa por
 `/acceso` y vuelve). En cada proyecto, el equipo comparte enlaces (entregas, demos, carpetas) que el cliente ve en su portal.
+
+## Documentos, flujogramas y comentarios
+
+- En cada proyecto, el equipo agrega **documentos**: un HTML (por ejemplo, un artefacto de Claude descargado como `.html`, máx. 5 MB) que se guarda en el bucket privado `web-documentos`, o un **enlace público**.
+- El HTML se muestra en un `iframe` aislado (`sandbox` sin `allow-same-origin`): no puede leer la sesión ni los datos del portal.
+- Sobre el flujo, el equipo y el cliente marcan un punto y dejan **consultas, cambios solicitados o comentarios** (`web_document_comments`). Cada punto aparece como pin numerado, con respuestas, y el equipo lo marca como resuelto.
+- Avisos: los comentarios del cliente avisan al equipo por email; las consultas y respuestas del equipo avisan al cliente. En documentos, enlaces y cronograma compartidos hay botones **Email** (RPC `web_notify_shared`) y **WhatsApp** (mensaje ya escrito).
+
+## Cobros
+
+- Admin → **Cobros**: cobros por proyecto de **pago único** (vencimiento) o **mensuales** (día de cobro, desde/hasta), en tablas `web_charges` y `web_charge_payments`.
+- Estados calculados: pendiente, por vencer (7 días), vencido (con meses adeudados), pagado / al día, pausado y finalizado.
+- **Recordar** abre WhatsApp con el monto, el vencimiento y los **datos de pago** (`web_settings.payment_info`), y guarda la fecha del último recordatorio.
+- El cliente ve sus cobros y los datos de pago en la pestaña **Pagos** de su portal (solo lectura).
+
+## Cronograma (Gantt)
+
+- El cronograma se muestra como diagrama de Gantt con escala de días, semanas o meses según la duración, barras por estado, hitos (etapas de un día) y la línea de hoy.

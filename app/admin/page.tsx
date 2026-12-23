@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode, ty
 import { KeyRound, MessageCircle, Pencil, Plus, RefreshCw, RotateCcw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
+import { AdminBilling } from '@/components/portal/billing';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { ProgressBar } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
@@ -42,7 +43,15 @@ import { text } from '@/lib/form';
 import { normalizePhone, whatsappUrl } from '@/lib/whatsapp';
 import { solutions } from '@/lib/site';
 
-type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones' | 'configuracion' | 'perfil';
+type Tab =
+  | 'resumen'
+  | 'solicitudes'
+  | 'proyectos'
+  | 'cobros'
+  | 'usuarios'
+  | 'notificaciones'
+  | 'configuracion'
+  | 'perfil';
 
 interface Data {
   projects: Project[];
@@ -104,6 +113,7 @@ function AdminPanel({ me }: { me: Profile }) {
     },
     ...(me.role === 'admin'
       ? [
+          { id: 'cobros' as Tab, label: 'Cobros' },
           { id: 'usuarios' as Tab, label: 'Usuarios' },
           { id: 'notificaciones' as Tab, label: 'Notificaciones' },
           { id: 'configuracion' as Tab, label: 'Configuración' },
@@ -147,6 +157,8 @@ function AdminPanel({ me }: { me: Profile }) {
         <Leads leads={data.leads} me={me} onChanged={load} />
       ) : tab === 'proyectos' ? (
         <Projects data={data} me={me} onChanged={load} />
+      ) : tab === 'cobros' ? (
+        <AdminBilling projects={data.projects} me={me} />
       ) : tab === 'usuarios' ? (
         <Users profiles={data.profiles} me={me} onChanged={load} />
       ) : tab === 'configuracion' ? (

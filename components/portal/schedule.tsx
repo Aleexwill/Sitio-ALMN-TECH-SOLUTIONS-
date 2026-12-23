@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import { Fragment, useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { CalendarDays, Plus, Trash2 } from 'lucide-react';
 import {
   STAGE_STATUS_LABEL,
@@ -17,6 +17,7 @@ import {
   type StageStatus,
 } from '@/lib/db';
 import { text } from '@/lib/form';
+import { NotifyClient } from './notify-client';
 
 const STAGES = Object.keys(STAGE_STATUS_LABEL) as StageStatus[];
 const DAY = 86_400_000;
@@ -47,38 +48,180 @@ export function StageBadge({ status }: { status: StageStatus }) {
   return <span className={`stage stage-${status}`}>{STAGE_STATUS_LABEL[status]}</span>;
 }
 
-/** Línea de tiempo (tipo Gantt) de solo lectura. */
+type Unit = 'day' | 'week' | 'month';
+const UNIT_PX: Record<Unit, number> = { day: 30, week: 64, month: 96 };
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+const utc = (t: number) => new Date(t);
+
+/** Ajusta el rango al inicio/fin de la unidad (lunes para semanas, día 1 para meses). */
+function snapRange(min: number, max: number, unit: Unit) {
+  const a = utc(min);
+  const b = utc(max);
+  if (unit === 'month') {
+    return {
+      start: Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), 1),
+      end: Date.UTC(b.getUTCFullYear(), b.getUTCMonth() + 1, 1),
+    };
+  }
+  if (unit === 'week') {
+    const start = min - ((a.getUTCDay() + 6) % 7) * DAY;
+    const end = max + (7 - ((b.getUTCDay() + 6) % 7)) * DAY;
+    return { start, end };
+  }
+  return { start: min - DAY, end: max + 2 * DAY };
+}
+
+/** Columnas de la escala inferior y grupos de meses de la superior. */
+function buildScale(start: number, end: number, unit: Unit) {
+  const cols: { t: number; label: string; weekend?: boolean }[] = [];
+  let t = start;
+  while (t < end && cols.length < 800) {
+    const d = utc(t);
+    if (unit === 'month') {
+      cols.push({ t, label: MONTHS[d.getUTCMonth()] });
+      t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+    } else if (unit === 'week') {
+      cols.push({ t, label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}` });
+      t += 7 * DAY;
+    } else {
+      cols.push({ t, label: String(d.getUTCDate()), weekend: d.getUTCDay() === 0 || d.getUTCDay() === 6 });
+      t += DAY;
+    }
+  }
+  const groups: { t: number; end: number; label: string }[] = [];
+  if (unit === 'month') {
+    let y = utc(start).getUTCFullYear();
+    let gStart = start;
+    for (const c of cols) {
+      const cy = utc(c.t).getUTCFullYear();
+      if (cy !== y) {
+        groups.push({ t: gStart, end: c.t, label: String(y) });
+        y = cy;
+        gStart = c.t;
+      }
+    }
+    groups.push({ t: gStart, end, label: String(y) });
+  } else {
+    let m = start;
+    while (m < end) {
+      const d = utc(m);
+      const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+      groups.push({ t: m, end: Math.min(next, end), label: `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` });
+      m = next;
+    }
+  }
+  return { cols, groups };
+}
+
+/** Diagrama de Gantt de solo lectura: etapas en filas, tiempo en columnas, línea de hoy. */
 export function Timeline({ items }: { items: ScheduleItem[] }) {
   if (items.length === 0) return <p className="muted">Este cronograma todavía no tiene etapas.</p>;
-  const start = Math.min(...items.map((i) => toTime(i.start_date)));
-  const end = Math.max(...items.map((i) => toTime(i.end_date))) + DAY;
+  const min = Math.min(...items.map((i) => toTime(i.start_date)));
+  const max = Math.max(...items.map((i) => toTime(i.end_date)));
+  const days = (max - min) / DAY + 1;
+  const unit: Unit = days <= 45 ? 'day' : days <= 200 ? 'week' : 'month';
+  const { start, end } = snapRange(min, max, unit);
+  const { cols, groups } = buildScale(start, end, unit);
   const span = end - start;
+  const pct = (t: number) => ((t - start) / span) * 100;
   const today = todayTime();
-  const todayPct = today >= start && today < end ? ((today - start) / span) * 100 : null;
+  const todayPct = today >= start && today < end ? pct(today + DAY / 2) : null;
+  const width = cols.length * UNIT_PX[unit];
 
   return (
-    <ol className="timeline-gantt">
-      {items.map((i) => {
-        const left = ((toTime(i.start_date) - start) / span) * 100;
-        const width = ((toTime(i.end_date) + DAY - toTime(i.start_date)) / span) * 100;
-        return (
-          <li key={i.id} className={`gantt-row gantt-${i.status}`}>
-            <div className="gantt-info">
-              <strong>{i.title}</strong>
-              <span className="muted">
-                {formatDay(i.start_date)} → {formatDay(i.end_date)}
-              </span>
-              {i.description && <p className="muted small">{i.description}</p>}
+    <div className="gantt" role="figure" aria-label="Diagrama de Gantt del cronograma">
+      <div className="gantt-scroll">
+        <div className="gantt-grid" style={{ ['--gantt-w' as string]: `${width}px` }}>
+          <div className="gantt-head gantt-label">Etapa</div>
+          <div className="gantt-head gantt-scale">
+            <div className="gantt-groups">
+              {groups.map((g) => (
+                <span key={g.t} style={{ left: `${pct(g.t)}%`, width: `${pct(g.end) - pct(g.t)}%` }}>
+                  {pct(g.end) - pct(g.t) >= 8 ? g.label : ''}
+                </span>
+              ))}
             </div>
-            <StageBadge status={i.status} />
-            <div className="gantt-track" aria-hidden="true">
-              <i style={{ left: `${left}%`, width: `${Math.max(width, 1.5)}%` }} />
-              {todayPct !== null && <b className="gantt-today" style={{ left: `${todayPct}%` }} />}
+            <div className="gantt-units">
+              {cols.map((c, n) => (
+                <span
+                  key={c.t}
+                  className={c.weekend ? 'is-weekend' : ''}
+                  style={{ left: `${pct(c.t)}%`, width: `${100 / cols.length}%` }}
+                  title={n === 0 || unit !== 'day' ? undefined : formatDay(new Date(c.t).toISOString().slice(0, 10))}
+                >
+                  {c.label}
+                </span>
+              ))}
             </div>
+          </div>
+
+          {items.map((i) => {
+            const s = toTime(i.start_date);
+            const e = toTime(i.end_date) + DAY;
+            const milestone = i.start_date === i.end_date && unit !== 'day';
+            const range = `${formatDay(i.start_date)} → ${formatDay(i.end_date)}`;
+            const short = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+            const label = `${short(i.start_date)} → ${short(i.end_date)}`;
+            const narrow = (e - s) / span < Math.max(0.1, (label.length * 7 + 16) / Math.max(width, 900));
+            const flip = narrow && pct(e) > 80;
+            return (
+              <Fragment key={i.id}>
+                <div className="gantt-label gantt-row-label">
+                  <strong title={i.description || undefined}>{i.title}</strong>
+                  <StageBadge status={i.status} />
+                </div>
+                <div className="gantt-lane">
+                  {cols.map((c) =>
+                    c.weekend ? (
+                      <i
+                        key={c.t}
+                        className="gantt-weekend"
+                        style={{ left: `${pct(c.t)}%`, width: `${100 / cols.length}%` }}
+                      />
+                    ) : (
+                      <i key={c.t} className="gantt-line" style={{ left: `${pct(c.t)}%` }} />
+                    ),
+                  )}
+                  {milestone ? (
+                    <span
+                      className={`gantt-milestone gantt-${i.status}`}
+                      style={{ left: `${pct(s + DAY / 2)}%` }}
+                      title={`${i.title}: ${formatDay(i.start_date)} · ${STAGE_STATUS_LABEL[i.status]}`}
+                    />
+                  ) : (
+                    <span
+                      className={`gantt-bar gantt-${i.status}${narrow ? ' is-narrow' : ''}${flip ? ' is-flip' : ''}`}
+                      style={{ left: `${pct(s)}%`, width: `${pct(e) - pct(s)}%` }}
+                      title={`${i.title}: ${range} · ${STAGE_STATUS_LABEL[i.status]}`}
+                    >
+                      <em>{label}</em>
+                    </span>
+                  )}
+                  {todayPct !== null && <b className="gantt-today" style={{ left: `${todayPct}%` }} />}
+                </div>
+              </Fragment>
+            );
+          })}
+          {todayPct !== null && (
+            <>
+              <div className="gantt-label" />
+              <div className="gantt-today-tag-row">
+                <span className="gantt-today-tag" style={{ left: `${todayPct}%` }}>
+                  Hoy
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <ul className="gantt-legend" aria-label="Referencias">
+        {STAGES.map((st) => (
+          <li key={st}>
+            <i className={`gantt-${st}`} /> {STAGE_STATUS_LABEL[st]}
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -164,6 +307,7 @@ export function ProjectSchedule({ project, me, onChanged }: { project: Project; 
             con el cliente
           </label>
         )}
+        {isStaff && shared && <NotifyClient project={project} kind="cronograma" id={project.id} />}
       </div>
 
       <ProgressBar value={progress} />
@@ -201,6 +345,7 @@ export function ProjectSchedule({ project, me, onChanged }: { project: Project; 
         )
       ) : (
         <>
+          {hasItems && <Timeline items={items} />}
           {hasItems && (
             <ul className="stage-list">
               {items.map((i) => (

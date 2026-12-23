@@ -13,6 +13,7 @@ import {
   type ProjectUpdate,
 } from '@/lib/db';
 import { text } from '@/lib/form';
+import { ProjectDocuments } from './project-documents';
 import { ProjectLinks, WhatsAppNotify } from './project-links';
 import { ProjectSchedule } from './schedule';
 
@@ -74,7 +75,12 @@ export function ProjectDetail({
     setBusy(true);
     setError('');
     try {
-      await addProjectUpdate({ project_id: project.id, author_id: me.id, body, internal: data.get('internal') === 'on' });
+      await addProjectUpdate({
+        project_id: project.id,
+        author_id: me.id,
+        body,
+        internal: data.get('internal') === 'on',
+      });
       form.reset();
       await load();
     } catch (err) {
@@ -151,6 +157,7 @@ export function ProjectDetail({
 
       <ProjectSchedule project={project} me={me} onChanged={onChanged} />
 
+      <ProjectDocuments project={project} me={me} />
       <ProjectLinks project={project} me={me} />
 
       <h4 className="detail-h">Bitácora</h4>

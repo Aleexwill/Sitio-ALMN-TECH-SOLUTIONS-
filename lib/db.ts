@@ -67,6 +67,22 @@ export interface ProjectLink {
   created_at: string;
 }
 
+export type DocumentKind = 'html' | 'enlace';
+
+export interface ProjectDocument {
+  id: string;
+  project_id: string;
+  added_by: string | null;
+  kind: DocumentKind;
+  title: string;
+  description: string;
+  url: string | null;
+  storage_path: string | null;
+  size_bytes: number | null;
+  shared: boolean;
+  created_at: string;
+}
+
 export interface NotificationRow {
   id: string;
   event: string;
@@ -89,6 +105,9 @@ export const EVENT_LABEL: Record<string, string> = {
   comentario_cliente: 'Comentario de cliente',
   enlace_compartido: 'Enlace compartido',
   cronograma_compartido: 'Cronograma compartido',
+  documento_compartido: 'Documento compartido',
+  comentario_documento: 'Comentario del cliente en documento',
+  consulta_documento: 'Consulta al cliente en documento',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -259,7 +278,7 @@ export function formatDay(day: string) {
 }
 
 // ---------- Configuración del envío (solo admin) ----------
-export type SettingKey = 'site_url' | 'notify_from';
+export type SettingKey = 'site_url' | 'notify_from' | 'payment_info';
 
 export async function getSettings() {
   const rows = check(
@@ -353,6 +372,132 @@ export async function listProjectLinks(projectId: string) {
       .order('created_at', { ascending: false })
       .overrideTypes<ProjectLink[], { merge: false }>(),
   );
+}
+
+// ---------- Documentos y diagramas ----------
+const DOCS_BUCKET = 'web-documentos';
+export const MAX_DOC_BYTES = 5 * 1024 * 1024;
+
+export async function listDocuments(projectId: string) {
+  return check(
+    await supabase()
+      .from('web_project_documents')
+      .select('*')
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false })
+      .overrideTypes<ProjectDocument[], { merge: false }>(),
+  );
+}
+
+type NewDocument = Pick<ProjectDocument, 'project_id' | 'title' | 'description' | 'shared'> & { added_by: string };
+
+export async function addDocumentLink(d: NewDocument & { url: string }) {
+  const row = check(
+    await supabase()
+      .from('web_project_documents')
+      .insert({ ...d, kind: 'enlace' })
+      .select('id')
+      .single<{ id: string }>(),
+  );
+  return row.id;
+}
+
+/** Sube un HTML (por ejemplo, un artefacto descargado de Claude) al almacenamiento privado. */
+export async function addDocumentHtml(d: NewDocument, file: File) {
+  if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') throw new Error('El archivo debe ser .html.');
+  if (file.size === 0) throw new Error('El archivo está vacío.');
+  if (file.size > MAX_DOC_BYTES) throw new Error('El archivo supera los 5 MB.');
+  const path = `${d.project_id}/${crypto.randomUUID()}.html`;
+  const sb = supabase();
+  const up = await sb.storage.from(DOCS_BUCKET).upload(path, file, { contentType: 'text/html', upsert: false });
+  if (up.error) throw new Error(`No pudimos subir el archivo: ${up.error.message}`);
+  const res = await sb
+    .from('web_project_documents')
+    .insert({ ...d, kind: 'html', storage_path: path, size_bytes: file.size })
+    .select('id')
+    .single();
+  if (res.error || !res.data) {
+    await sb.storage.from(DOCS_BUCKET).remove([path]);
+    throw new Error(res.error?.message ?? 'No pudimos guardar el documento.');
+  }
+  return (res.data as { id: string }).id;
+}
+
+// ---------- Comentarios sobre documentos y flujos ----------
+export type DocCommentKind = 'consulta' | 'cambio' | 'comentario';
+
+export const DOC_COMMENT_KIND_LABEL: Record<DocCommentKind, string> = {
+  consulta: 'Consulta',
+  cambio: 'Cambio solicitado',
+  comentario: 'Comentario',
+};
+
+export interface DocComment {
+  id: string;
+  document_id: string;
+  parent_id: string | null;
+  author_id: string | null;
+  kind: DocCommentKind;
+  body: string;
+  pos_x: number | null;
+  pos_y: number | null;
+  anchor_label: string;
+  resolved: boolean;
+  created_at: string;
+  author: Pick<Profile, 'full_name' | 'role'> | null;
+}
+
+export async function listDocComments(documentId: string) {
+  return check(
+    await supabase()
+      .from('web_document_comments')
+      .select('*, author:web_profiles(full_name,role)')
+      .eq('document_id', documentId)
+      .order('created_at', { ascending: true })
+      .overrideTypes<DocComment[], { merge: false }>(),
+  );
+}
+
+export async function addDocComment(
+  c: Pick<DocComment, 'document_id' | 'kind' | 'body'> & {
+    author_id: string;
+    parent_id?: string | null;
+    pos_x?: number | null;
+    pos_y?: number | null;
+    anchor_label?: string;
+  },
+) {
+  check(await supabase().from('web_document_comments').insert(c));
+}
+
+export async function setDocCommentResolved(id: string, resolved: boolean) {
+  check(await supabase().from('web_document_comments').update({ resolved }).eq('id', id));
+}
+
+export async function deleteDocComment(id: string) {
+  check(await supabase().from('web_document_comments').delete().eq('id', id));
+}
+
+export type SharedKind = 'documento' | 'enlace' | 'cronograma';
+
+/** Encola un aviso por email al cliente sobre algo ya compartido (documento, enlace o cronograma). */
+export async function notifyShared(kind: SharedKind, id: string) {
+  check(await supabase().rpc('web_notify_shared', { p_kind: kind, p_id: id }));
+}
+
+export async function setDocumentShared(id: string, shared: boolean) {
+  check(await supabase().from('web_project_documents').update({ shared }).eq('id', id));
+}
+
+export async function deleteDocument(doc: ProjectDocument) {
+  check(await supabase().from('web_project_documents').delete().eq('id', doc.id));
+  if (doc.storage_path) await supabase().storage.from(DOCS_BUCKET).remove([doc.storage_path]);
+}
+
+export async function loadDocumentHtml(path: string) {
+  const { data, error } = await supabase().storage.from(DOCS_BUCKET).download(path);
+  if (error || !data) throw new Error('No pudimos abrir el documento.');
+  return data.text();
 }
 
 export async function addProjectLink(l: Pick<ProjectLink, 'project_id' | 'added_by' | 'title' | 'url'>) {

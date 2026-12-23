@@ -13,6 +13,7 @@ interface Job {
   event: string;
   payload: Record<string, string>;
   attempts: number;
+  manual_retries?: number;
   email: string;
   full_name: string;
   role: 'admin' | 'funcionario' | 'cliente';
@@ -28,7 +29,10 @@ const STATUS: Record<string, string> = {
 };
 
 const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 function render(job: Job, site: string) {
   const p = job.payload;
@@ -97,8 +101,35 @@ function render(job: Job, site: string) {
     case 'cronograma_compartido':
       return {
         subject: `Ya puedes ver el cronograma de “${p.title}”`,
-        lines: [`${name}, compartimos contigo el cronograma de tu proyecto “${p.title}”, con sus etapas, fechas y avance.`],
+        lines: [
+          `${name}, compartimos contigo el cronograma de tu proyecto “${p.title}”, con sus etapas, fechas y avance.`,
+        ],
         cta: ['Ver cronograma', `${site}/portal?vista=cronograma&proyecto=${encodeURIComponent(p.project_id ?? '')}`],
+      };
+    case 'documento_compartido':
+      return {
+        subject: `Nuevo documento en “${p.title}”: ${p.doc_title}`,
+        lines: [`${name}, compartimos “${p.doc_title}” en tu proyecto “${p.title}”. Puedes verlo en tu portal.`],
+        cta: ['Ver documento', portal],
+      };
+    case 'comentario_documento':
+      return {
+        subject: `El cliente ${p.kind === 'cambio' ? 'pidió un cambio' : p.kind === 'consulta' ? 'hizo una consulta' : 'comentó'} en “${p.doc_title}”`,
+        lines: [`Proyecto: ${p.title}`, ...(p.anchor ? [`Parte del flujo: ${p.anchor}`] : []), `“${p.body}”`],
+        cta: ['Ver y responder', admin],
+      };
+    case 'consulta_documento':
+      return {
+        subject:
+          p.kind === 'consulta'
+            ? `Tenemos una consulta sobre “${p.doc_title}”`
+            : `Nuevo comentario en “${p.doc_title}”`,
+        lines: [
+          `${name}, el equipo escribió sobre “${p.doc_title}” en tu proyecto “${p.title}”:`,
+          ...(p.anchor ? [`Parte del flujo: ${p.anchor}`] : []),
+          `“${p.body}”`,
+        ],
+        cta: ['Responder en el portal', portal],
       };
     default:
       return null;
@@ -140,12 +171,19 @@ Deno.serve(async () => {
   for (const job of (jobs ?? []) as Job[]) {
     const msg = render(job, site);
     if (!msg) {
-      await db.from('web_notifications').update({ status: 'error', last_error: `Evento desconocido: ${job.event}` }).eq('id', job.id);
+      await db
+        .from('web_notifications')
+        .update({ status: 'error', last_error: `Evento desconocido: ${job.event}` })
+        .eq('id', job.id);
       continue;
     }
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': job.id },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `${job.id}:${job.manual_retries ?? 0}`,
+      },
       body: JSON.stringify({
         from,
         to: [job.email],
@@ -156,12 +194,16 @@ Deno.serve(async () => {
     });
     if (res.ok) {
       sent++;
-      await db.from('web_notifications').update({ status: 'enviado', sent_at: new Date().toISOString(), last_error: null }).eq('id', job.id);
+      await db
+        .from('web_notifications')
+        .update({ status: 'enviado', sent_at: new Date().toISOString(), last_error: null })
+        .eq('id', job.id);
     } else {
       const detail = (await res.text()).slice(0, 500);
       // Errores temporales (429/5xx) vuelven a la cola; el resto queda como error.
       const retry = (res.status === 429 || res.status >= 500) && job.attempts < 5;
-      await db.from('web_notifications')
+      await db
+        .from('web_notifications')
         .update({ status: retry ? 'pendiente' : 'error', last_error: `Resend ${res.status}: ${detail}` })
         .eq('id', job.id);
     }
