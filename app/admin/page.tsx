@@ -28,6 +28,7 @@ import {
   projectProgress,
   setProfileAccess,
   updateProfileData,
+  changeEmail,
   updateLead,
   type Lead,
   type NewClientResult,
@@ -436,15 +437,30 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [resetting, setResetting] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [newAccess, setNewAccess] = useState<{ user: Profile; result: NewClientResult } | null>(null);
 
   async function saveData(p: Profile, e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const rawWa = text(f, 'whatsapp_phone');
     const whatsapp = normalizePhone(rawWa);
+    const email = text(f, 'email').toLowerCase();
+    const emailChanged = email !== p.email.toLowerCase();
+    const sendAccess = f.get('send_access') === 'on';
     setError('');
+    setNotice('');
     if (rawWa && !whatsapp) {
       setError('Revisa el WhatsApp: usa el formato internacional, por ejemplo +54 9 11 2233 4455.');
+      return;
+    }
+    if (
+      emailChanged &&
+      !window.confirm(
+        `¿Cambiar el email de ${p.full_name || p.email}?\n\n${p.email}  →  ${email}\n\nDesde ahora deberá ingresar con el email nuevo` +
+          (sendAccess ? ' y una contraseña temporal que le enviaremos.' : ' y su contraseña de siempre.'),
+      )
+    ) {
       return;
     }
     try {
@@ -454,6 +470,18 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
         phone: text(f, 'phone'),
         whatsapp_phone: whatsapp,
       });
+      if (emailChanged) {
+        const result = await changeEmail(p.id, email, sendAccess);
+        if (result.password) {
+          setNewAccess({ user: { ...p, email, full_name: text(f, 'full_name'), whatsapp_phone: whatsapp }, result });
+        } else {
+          setNotice(
+            p.id === me.id
+              ? `Listo: desde ahora ingresas con ${email}.`
+              : `Email actualizado: ${p.full_name || email} ahora ingresa con ${email} y su contraseña de siempre.`,
+          );
+        }
+      }
       setEditing(null);
       await onChanged();
       // Si editaste tu propio nombre, el encabezado se actualiza al recargar.
@@ -497,6 +525,29 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
         funcionario o administrador, o desactivar un acceso.
       </p>
       {error && <p className="form-msg form-msg-error">{error}</p>}
+      {notice && (
+        <p className="form-msg form-msg-ok" role="status">
+          {notice}
+        </p>
+      )}
+      {newAccess && (
+        <div className="email-changed" role="status">
+          <p className="form-msg form-msg-ok">
+            Email actualizado: {newAccess.user.full_name || newAccess.user.email} ahora ingresa con{' '}
+            <strong>{newAccess.result.email}</strong>.
+          </p>
+          <AccessShare
+            result={newAccess.result}
+            name={newAccess.user.full_name || newAccess.user.email}
+            whatsapp={newAccess.user.whatsapp_phone}
+            reset
+          >
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNewAccess(null)}>
+              Cerrar
+            </button>
+          </AccessShare>
+        </div>
+      )}
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -588,8 +639,22 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
                           </label>
                           <label className="field">
                             <span>Email (usuario de ingreso)</span>
-                            <input value={p.email} readOnly disabled />
+                            <input
+                              name="email"
+                              type="email"
+                              defaultValue={p.email}
+                              maxLength={254}
+                              required
+                              autoComplete="off"
+                              spellCheck={false}
+                            />
                           </label>
+                          {p.id !== me.id && (
+                            <label className="check span-2">
+                              <input type="checkbox" name="send_access" defaultChecked /> Si cambias el email, enviar un
+                              acceso nuevo (contraseña temporal) al email nuevo
+                            </label>
+                          )}
                           <label className="field">
                             <span>Empresa</span>
                             <input name="company" defaultValue={p.company} maxLength={120} />
