@@ -13,6 +13,9 @@ import {
   ROLE_LABEL,
   EVENT_LABEL,
   createClientAccount,
+  emailTest,
+  getSettings,
+  saveSetting,
   createProject,
   listNotifications,
   formatDate,
@@ -25,6 +28,7 @@ import {
   updateLead,
   type Lead,
   type NewClientResult,
+  type EmailStatus,
   type NotificationRow,
   type LeadStatus,
   type Profile,
@@ -36,7 +40,7 @@ import { text } from '@/lib/form';
 import { normalizePhone, whatsappUrl } from '@/lib/whatsapp';
 import { solutions } from '@/lib/site';
 
-type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones' | 'perfil';
+type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones' | 'configuracion' | 'perfil';
 
 interface Data {
   projects: Project[];
@@ -100,6 +104,7 @@ function AdminPanel({ me }: { me: Profile }) {
       ? [
           { id: 'usuarios' as Tab, label: 'Usuarios' },
           { id: 'notificaciones' as Tab, label: 'Notificaciones' },
+          { id: 'configuracion' as Tab, label: 'Configuración' },
         ]
       : []),
     { id: 'perfil', label: 'Mi perfil' },
@@ -142,6 +147,8 @@ function AdminPanel({ me }: { me: Profile }) {
         <Projects data={data} me={me} onChanged={load} />
       ) : tab === 'usuarios' ? (
         <Users profiles={data.profiles} me={me} onChanged={load} />
+      ) : tab === 'configuracion' ? (
+        <Settings me={me} />
       ) : tab === 'perfil' ? (
         <ProfileForm me={me} title="Mi perfil" />
       ) : (
@@ -792,5 +799,163 @@ function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
         </form>
       )}
     </div>
+  );
+}
+
+// ---------- Configuración del envío de correos (solo admin) ----------
+function Settings({ me }: { me: Profile }) {
+  const [values, setValues] = useState<{ site_url: string; notify_from: string } | null>(null);
+  const [status, setStatus] = useState<EmailStatus | null>(null);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [test, setTest] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [s, st] = await Promise.all([getSettings(), emailTest()]);
+      setValues({ site_url: s.site_url ?? '', notify_from: s.notify_from ?? '' });
+      setStatus(st);
+    } catch (e) {
+      setMsg({ kind: 'error', text: e instanceof Error ? e.message : 'No pudimos cargar la configuración.' });
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function save(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const site = text(f, 'site_url').replace(/\/+$/, '');
+    const from = text(f, 'notify_from');
+    setMsg(null);
+    if (site && !/^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test(site)) {
+      setMsg({
+        kind: 'error',
+        text: 'La URL del sitio debe empezar con https:// y no llevar rutas, por ejemplo https://almnprojects.vercel.app',
+      });
+      return;
+    }
+    if (from && !/^([^<>]{1,80} <)?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/.test(from)) {
+      setMsg({
+        kind: 'error',
+        text: 'El remitente debe ser un email o "Nombre <email>", por ejemplo ALMN Projects <avisos@tudominio.com>',
+      });
+      return;
+    }
+    try {
+      await saveSetting('site_url', site.toLowerCase());
+      await saveSetting('notify_from', from);
+      setMsg({ kind: 'ok', text: 'Configuración guardada.' });
+      await refresh();
+    } catch (err) {
+      setMsg({ kind: 'error', text: err instanceof Error ? err.message : 'No pudimos guardar la configuración.' });
+    }
+  }
+
+  async function sendTest(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const to = text(new FormData(e.currentTarget), 'to');
+    setSending(true);
+    setTest(null);
+    try {
+      const r = await emailTest(to);
+      setStatus(r);
+      setTest(
+        r.sent
+          ? { kind: 'ok', text: `Correo de prueba enviado a ${to}. Revisa la bandeja de entrada (y la de spam).` }
+          : { kind: 'error', text: r.error ?? 'No se pudo enviar.' },
+      );
+    } catch (err) {
+      setTest({ kind: 'error', text: err instanceof Error ? err.message : 'No se pudo enviar.' });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const testSender = status?.from.includes('resend.dev');
+
+  return (
+    <section className="settings">
+      <h3 className="panel-h">Envío de correos</h3>
+
+      <div className="card settings-status">
+        <dl>
+          <dt>Clave de Resend</dt>
+          <dd>
+            {status === null ? (
+              '…'
+            ) : status.resend_configured ? (
+              <span className="notif-status-enviado">Configurada</span>
+            ) : (
+              <span className="notif-status-error">
+                Falta: cárgala en Supabase → Edge Functions → Secrets como RESEND_API_KEY
+              </span>
+            )}
+          </dd>
+          <dt>Remitente en uso</dt>
+          <dd>
+            {status ? (
+              <>
+                <code>{status.from}</code> <span className="muted small">({status.from_source})</span>
+              </>
+            ) : (
+              '…'
+            )}
+          </dd>
+          <dt>URL del sitio</dt>
+          <dd>{status ? status.site_url || <span className="notif-status-error">Sin configurar</span> : '…'}</dd>
+        </dl>
+        {testSender && (
+          <p className="muted small">
+            Estás usando el remitente de prueba de Resend: solo entrega a la dirección de tu cuenta de Resend. Para
+            escribirles a tus clientes, verifica tu dominio en Resend y pon aquí un remitente de ese dominio.
+          </p>
+        )}
+      </div>
+
+      {values && (
+        <form className="card form-grid" onSubmit={save}>
+          <label className="field span-2">
+            <span>URL del sitio (para los enlaces de los correos)</span>
+            <input name="site_url" defaultValue={values.site_url} placeholder="https://almnprojects.vercel.app" />
+          </label>
+          <label className="field span-2">
+            <span>Remitente</span>
+            <input
+              name="notify_from"
+              defaultValue={values.notify_from}
+              placeholder="ALMN Projects <notificaciones@tudominio.com>"
+            />
+            <small>Vacío usa el remitente de prueba de Resend. El dominio debe estar verificado en Resend.</small>
+          </label>
+          <div className="span-2 form-actions">
+            {msg && <span className={`form-msg form-msg-${msg.kind}`}>{msg.text}</span>}
+            <button type="submit" className="btn btn-primary btn-sm">
+              Guardar configuración
+            </button>
+          </div>
+        </form>
+      )}
+
+      <h3 className="panel-h">Probar el envío</h3>
+      <form className="card form-grid" onSubmit={sendTest}>
+        <label className="field span-2">
+          <span>Enviar un correo de prueba a</span>
+          <input name="to" type="email" required defaultValue={me.email} />
+        </label>
+        <div className="span-2 form-actions">
+          {test && (
+            <span className={`form-msg form-msg-${test.kind}`} role="status">
+              {test.text}
+            </span>
+          )}
+          <button type="submit" className="btn btn-primary btn-sm" disabled={sending || !status?.resend_configured}>
+            {sending ? 'Enviando…' : 'Enviar correo de prueba'}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
