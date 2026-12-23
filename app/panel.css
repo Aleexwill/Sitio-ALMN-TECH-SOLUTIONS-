@@ -1045,3 +1045,25 @@ li.card:has(.card-toggle) {
 .settings-status p {
   margin: 12px 0 0;
 }
+.edit-row td > .icon-btn + .icon-btn,
+td > .icon-btn + .icon-btn {
+  margin-left: 6px;
+}
+td:has(> .icon-btn) {
+  white-space: nowrap;
+}
+.reset-access {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+}
+.reset-access p {
+  margin: 0;
+}
+.table .edit-row td {
+  display: table-cell;
+}
+.table td .icon-btn {
+  display: inline-grid;
+  vertical-align: middle;
+}
