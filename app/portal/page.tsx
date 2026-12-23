@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'r
 import { Plus } from 'lucide-react';
 import { homeFor, useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
+import { ClientBilling } from '@/components/portal/billing';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import {
   createProject,
@@ -46,12 +47,13 @@ export default function PortalPage() {
   return <ClientPortal me={state.profile} />;
 }
 
-type View = 'resumen' | 'tablero' | 'proyectos' | 'cronograma' | 'datos';
+type View = 'resumen' | 'tablero' | 'proyectos' | 'cronograma' | 'pagos' | 'datos';
 const VIEWS: { id: View; label: string }[] = [
   { id: 'resumen', label: 'Resumen' },
   { id: 'tablero', label: 'Tablero' },
   { id: 'proyectos', label: 'Proyectos' },
   { id: 'cronograma', label: 'Cronograma' },
+  { id: 'pagos', label: 'Pagos' },
   { id: 'datos', label: 'Mis datos' },
 ];
 const ACTIVE = (p: Project) => !['entregado', 'cancelado'].includes(p.status);
@@ -122,6 +124,8 @@ function ClientPortal({ me }: { me: Profile }) {
       )}
       {view === 'datos' ? (
         <ProfileForm me={me} />
+      ) : view === 'pagos' ? (
+        <ClientBilling />
       ) : projects === null ? (
         !error && <p className="muted">Cargando…</p>
       ) : view === 'resumen' ? (

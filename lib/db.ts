@@ -278,7 +278,7 @@ export function formatDay(day: string) {
 }
 
 // ---------- Configuración del envío (solo admin) ----------
-export type SettingKey = 'site_url' | 'notify_from';
+export type SettingKey = 'site_url' | 'notify_from' | 'payment_info';
 
 export async function getSettings() {
   const rows = check(
