@@ -728,3 +728,274 @@ li.card:has(.card-toggle) {
   border-radius: 4px;
   user-select: all;
 }
+
+/* Avance y cronograma */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.progress-track {
+  flex: 1;
+  height: 8px;
+  min-width: 60px;
+  background: var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.progress-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), #7ee2a8);
+  border-radius: 99px;
+  transition: width 0.4s ease;
+}
+.progress strong {
+  font: 600 13px var(--font-mono);
+  min-width: 40px;
+  text-align: right;
+}
+.card-progress {
+  width: 160px;
+  flex: none;
+  margin-left: auto;
+}
+.schedule {
+  display: grid;
+  gap: 12px;
+}
+.detail-h svg {
+  vertical-align: -2px;
+}
+.progress-manual input {
+  flex: 1;
+}
+.stage {
+  font: 600 11px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+  justify-self: start;
+}
+.stage-pendiente {
+  color: var(--muted-foreground);
+}
+.stage-en_curso {
+  color: #ffd27a;
+}
+.stage-completada {
+  color: #7ee2a8;
+}
+.stage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.stage-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.stage-list li > div {
+  display: grid;
+  gap: 2px;
+  margin-right: auto;
+}
+.stage-form {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+.stage-form-desc {
+  grid-column: 1 / -1;
+}
+.stage-form .form-actions {
+  grid-column: 1 / -1;
+}
+.add-stage {
+  justify-self: start;
+}
+.timeline-gantt {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.gantt-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto minmax(160px, 1.6fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.gantt-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gantt-info p {
+  margin: 4px 0 0;
+}
+.gantt-track {
+  position: relative;
+  height: 12px;
+  background: var(--line);
+  border-radius: 99px;
+}
+.gantt-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: var(--muted-foreground);
+}
+.gantt-en_curso .gantt-track i {
+  background: #ffd27a;
+}
+.gantt-completada .gantt-track i {
+  background: #7ee2a8;
+}
+.gantt-today {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--cyan);
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 8px;
+}
+.upcoming {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.upcoming li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.upcoming li > div,
+.link-btn {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.link-btn:hover strong {
+  color: var(--cyan);
+}
+.board {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.board-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.board-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.board-head .panel-h {
+  margin: 0;
+}
+.board-progress {
+  display: grid;
+  gap: 6px;
+}
+.board-pct {
+  font: 600 32px/1 var(--font-mono);
+  color: var(--cyan);
+}
+.board-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.board-meta dt {
+  color: var(--muted-foreground);
+}
+.board-meta dd {
+  margin: 0;
+}
+.board-card .btn {
+  justify-self: start;
+}
+.schedules {
+  display: grid;
+  gap: 16px;
+}
+.schedule-card {
+  display: grid;
+  gap: 14px;
+}
+@media (max-width: 860px) {
+  .summary-grid,
+  .stage-form {
+    grid-template-columns: 1fr;
+  }
+  .gantt-row {
+    grid-template-columns: 1fr auto;
+  }
+  .gantt-track {
+    grid-column: 1 / -1;
+  }
+  .card-progress {
+    width: 100%;
+    order: 3;
+  }
+}
+.schedule .detail-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.schedule-card .board-head {
+  align-items: center;
+}
