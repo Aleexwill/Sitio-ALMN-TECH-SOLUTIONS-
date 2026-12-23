@@ -1,11 +1,12 @@
 'use client';
 import '../panel.css';
-import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
-import { MessageCircle, Plus, RefreshCw } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
+import { MessageCircle, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { ProgressBar } from '@/components/portal/schedule';
+import { ProfileForm } from '@/components/portal/profile-form';
 import {
   LEAD_STATUS_LABEL,
   PROJECT_STATUS_LABEL,
@@ -20,6 +21,7 @@ import {
   listProjects,
   projectProgress,
   setProfileAccess,
+  updateProfileData,
   updateLead,
   type Lead,
   type NewClientResult,
@@ -34,7 +36,7 @@ import { text } from '@/lib/form';
 import { normalizePhone, whatsappUrl } from '@/lib/whatsapp';
 import { solutions } from '@/lib/site';
 
-type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones';
+type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones' | 'perfil';
 
 interface Data {
   projects: Project[];
@@ -100,6 +102,7 @@ function AdminPanel({ me }: { me: Profile }) {
           { id: 'notificaciones' as Tab, label: 'Notificaciones' },
         ]
       : []),
+    { id: 'perfil', label: 'Mi perfil' },
   ];
 
   return (
@@ -139,6 +142,8 @@ function AdminPanel({ me }: { me: Profile }) {
         <Projects data={data} me={me} onChanged={load} />
       ) : tab === 'usuarios' ? (
         <Users profiles={data.profiles} me={me} onChanged={load} />
+      ) : tab === 'perfil' ? (
+        <ProfileForm me={me} title="Mi perfil" />
       ) : (
         <Notifications />
       )}
@@ -407,6 +412,33 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
 function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; onChanged: () => Promise<void> }) {
   const [filter, setFilter] = useState<Role | ''>('');
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+
+  async function saveData(p: Profile, e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const rawWa = text(f, 'whatsapp_phone');
+    const whatsapp = normalizePhone(rawWa);
+    setError('');
+    if (rawWa && !whatsapp) {
+      setError('Revisa el WhatsApp: usa el formato internacional, por ejemplo +54 9 11 2233 4455.');
+      return;
+    }
+    try {
+      await updateProfileData(p.id, {
+        full_name: text(f, 'full_name'),
+        company: text(f, 'company'),
+        phone: text(f, 'phone'),
+        whatsapp_phone: whatsapp,
+      });
+      setEditing(null);
+      await onChanged();
+      // Si editaste tu propio nombre, el encabezado se actualiza al recargar.
+      if (p.id === me.id && text(f, 'full_name') !== me.full_name) window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos guardar los datos.');
+    }
+  }
   const shown = filter ? profiles.filter((p) => p.role === filter) : profiles;
 
   async function change(p: Profile, fields: Parameters<typeof setProfileAccess>[1]) {
@@ -451,44 +483,102 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
               <th>Alta</th>
               <th>Rol</th>
               <th>Acceso</th>
+              <th>
+                <span className="sr-only">Editar</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {shown.map((p) => {
               const self = p.id === me.id;
               return (
-                <tr key={p.id} className={p.active ? '' : 'is-off'}>
-                  <td>
-                    <strong>{p.full_name || '—'}</strong>
-                    <span className="muted">{p.email}</span>
-                  </td>
-                  <td>{p.company || '—'}</td>
-                  <td>{formatDate(p.created_at)}</td>
-                  <td>
-                    <select
-                      aria-label={`Rol de ${p.email}`}
-                      value={p.role}
-                      disabled={self}
-                      onChange={(e) => void change(p, { role: e.target.value as Role })}
-                    >
-                      {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                        <option key={r} value={r}>
-                          {ROLE_LABEL[r]}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={self}
-                      onClick={() => void change(p, { active: !p.active })}
-                    >
-                      {p.active ? 'Desactivar' : 'Reactivar'}
-                    </button>
-                  </td>
-                </tr>
+                <Fragment key={p.id}>
+                  <tr className={p.active ? '' : 'is-off'}>
+                    <td>
+                      <strong>{p.full_name || '—'}</strong>
+                      <span className="muted">{p.email}</span>
+                    </td>
+                    <td>{p.company || '—'}</td>
+                    <td>{formatDate(p.created_at)}</td>
+                    <td>
+                      <select
+                        aria-label={`Rol de ${p.email}`}
+                        value={p.role}
+                        disabled={self}
+                        onChange={(e) => void change(p, { role: e.target.value as Role })}
+                      >
+                        {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
+                          <option key={r} value={r}>
+                            {ROLE_LABEL[r]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={self}
+                        onClick={() => void change(p, { active: !p.active })}
+                      >
+                        {p.active ? 'Desactivar' : 'Reactivar'}
+                      </button>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn-edit"
+                        aria-label={`Editar datos de ${p.full_name || p.email}`}
+                        aria-expanded={editing === p.id}
+                        onClick={() => setEditing(editing === p.id ? null : p.id)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                  {editing === p.id && (
+                    <tr className="edit-row">
+                      <td colSpan={6} aria-label={`Editar datos de ${p.full_name || p.email}`}>
+                        <form className="form-grid" onSubmit={(e) => void saveData(p, e)}>
+                          <label className="field">
+                            <span>Nombre</span>
+                            <input name="full_name" defaultValue={p.full_name} maxLength={120} required minLength={2} />
+                          </label>
+                          <label className="field">
+                            <span>Email (usuario de ingreso)</span>
+                            <input value={p.email} readOnly disabled />
+                          </label>
+                          <label className="field">
+                            <span>Empresa</span>
+                            <input name="company" defaultValue={p.company} maxLength={120} />
+                          </label>
+                          <label className="field">
+                            <span>Teléfono</span>
+                            <input name="phone" type="tel" defaultValue={p.phone} maxLength={40} />
+                          </label>
+                          <label className="field">
+                            <span>WhatsApp</span>
+                            <input
+                              name="whatsapp_phone"
+                              type="tel"
+                              defaultValue={p.whatsapp_phone ? `+${p.whatsapp_phone}` : ''}
+                              maxLength={20}
+                              placeholder="+54 9 11 2233 4455"
+                            />
+                          </label>
+                          <div className="span-2 form-actions">
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(null)}>
+                              Cancelar
+                            </button>
+                            <button type="submit" className="btn btn-primary btn-sm">
+                              Guardar cambios
+                            </button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

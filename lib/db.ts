@@ -142,6 +142,14 @@ export async function listProfiles(role?: Role) {
   return check(await q.overrideTypes<Profile[], { merge: false }>());
 }
 
+/** Datos de contacto de cualquier usuario (RLS: solo admin). El email no se edita: es el usuario de ingreso. */
+export async function updateProfileData(
+  id: string,
+  fields: Pick<Profile, 'full_name' | 'company' | 'phone' | 'whatsapp_phone'>,
+) {
+  check(await supabase().from('web_profiles').update(fields).eq('id', id));
+}
+
 export async function setProfileAccess(id: string, fields: Partial<Pick<Profile, 'role' | 'active'>>) {
   check(await supabase().from('web_profiles').update(fields).eq('id', id));
 }
