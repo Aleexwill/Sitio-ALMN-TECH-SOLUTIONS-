@@ -999,3 +999,24 @@ li.card:has(.card-toggle) {
 .schedule-card .board-head {
   align-items: center;
 }
+
+/* Edición de usuarios */
+.icon-btn-edit:hover {
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+.edit-row td {
+  background: var(--background);
+  padding: 18px;
+}
+.edit-row .form-grid {
+  max-width: 760px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
