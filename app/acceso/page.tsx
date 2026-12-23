@@ -1,7 +1,7 @@
 'use client';
 import '../panel.css';
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import { homeFor, signOut, useSession } from '@/components/portal/use-session';
+import { homeFor, mustChangePassword, signOut, useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage } from '@/components/portal/panel-shell';
 import { text } from '@/lib/form';
 import { supabase } from '@/lib/supabase';
@@ -14,7 +14,9 @@ function field(form: HTMLFormElement, name: string) {
 
 export default function AccesoPage() {
   const state = useSession();
-  const [mode, setMode] = useState<Mode>('login');
+  const [chosenMode, setMode] = useState<Mode>('login');
+  const forced = state.status === 'ready' && mustChangePassword(state.session);
+  const mode: Mode = forced ? 'nueva-clave' : chosenMode;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -63,8 +65,14 @@ export default function AccesoPage() {
         if (error) throw new Error(error.message);
         setMsg({ kind: 'ok', text: 'Si el email está registrado, te enviamos un enlace para crear una nueva contraseña.' });
       } else {
-        const { error } = await auth.updateUser({ password: field(form, 'password') });
-        if (error) throw new Error(error.message);
+        const { error } = await auth.updateUser({ password: field(form, 'password'), data: { must_change_password: false } });
+        if (error) {
+          throw new Error(
+            /different from the old/i.test(error.message)
+              ? 'La nueva contraseña debe ser distinta de la temporal.'
+              : error.message,
+          );
+        }
         setMode('login');
         setMsg({ kind: 'ok', text: 'Contraseña actualizada.' });
       }
@@ -106,6 +114,7 @@ export default function AccesoPage() {
         </a>
         <p className="eyebrow-sm">PORTAL ALMN</p>
         <h1>{titles[mode]}</h1>
+        {forced && <p className="muted small">Ingresaste con una contraseña temporal. Elige una nueva para continuar.</p>}
 
         {mode === 'registro' && (
           <>
