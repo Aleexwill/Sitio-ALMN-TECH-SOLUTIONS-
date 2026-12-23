@@ -114,6 +114,15 @@ function buildScale(start: number, end: number, unit: Unit) {
 }
 
 /** Diagrama de Gantt de solo lectura: etapas en filas, tiempo en columnas, línea de hoy. */
+/** En pantallas angostas, desplaza el Gantt para que la línea de hoy quede a la vista. */
+function scrollToToday(el: HTMLDivElement | null, todayPct: number | null) {
+  if (!el || todayPct === null || el.dataset.scrolled || el.scrollWidth <= el.clientWidth) return;
+  el.dataset.scrolled = '1';
+  const label = el.querySelector<HTMLElement>('.gantt-label')?.offsetWidth ?? 0;
+  const lane = el.scrollWidth - label;
+  el.scrollLeft = Math.max(0, (lane * todayPct) / 100 - (el.clientWidth - label) / 3);
+}
+
 export function Timeline({ items }: { items: ScheduleItem[] }) {
   if (items.length === 0) return <p className="muted">Este cronograma todavía no tiene etapas.</p>;
   const min = Math.min(...items.map((i) => toTime(i.start_date)));
@@ -130,7 +139,7 @@ export function Timeline({ items }: { items: ScheduleItem[] }) {
 
   return (
     <div className="gantt" role="figure" aria-label="Diagrama de Gantt del cronograma">
-      <div className="gantt-scroll">
+      <div className="gantt-scroll" ref={(el) => scrollToToday(el, todayPct)}>
         <div className="gantt-grid" style={{ ['--gantt-w' as string]: `${width}px` }}>
           <div className="gantt-head gantt-label">Etapa</div>
           <div className="gantt-head gantt-scale">

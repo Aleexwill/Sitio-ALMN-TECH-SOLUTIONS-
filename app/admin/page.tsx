@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode, ty
 import { KeyRound, MessageCircle, Pencil, Plus, RefreshCw, RotateCcw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
-import { AdminBilling } from '@/components/portal/billing';
+import { AdminBilling, BillingSummary } from '@/components/portal/billing';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { ProgressBar } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
@@ -152,7 +152,7 @@ function AdminPanel({ me }: { me: Profile }) {
       {!data ? (
         !error && <p className="muted">Cargando datos…</p>
       ) : tab === 'resumen' ? (
-        <Summary data={data} go={setTab} />
+        <Summary data={data} go={setTab} isAdmin={me.role === 'admin'} />
       ) : tab === 'solicitudes' ? (
         <Leads leads={data.leads} me={me} onChanged={load} />
       ) : tab === 'proyectos' ? (
@@ -173,7 +173,7 @@ function AdminPanel({ me }: { me: Profile }) {
 }
 
 // ---------- Resumen ----------
-function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
+function Summary({ data, go, isAdmin }: { data: Data; go: (t: Tab) => void; isAdmin: boolean }) {
   const active = data.projects.filter((p) => !['entregado', 'cancelado'].includes(p.status)).length;
   const byRole = (r: Role) => data.profiles.filter((p) => p.role === r).length;
   const cards = [
@@ -200,6 +200,7 @@ function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
           </button>
         ))}
       </div>
+      {isAdmin && <BillingSummary onOpen={() => go('cobros')} />}
       <h3 className="panel-h">Proyectos por estado</h3>
       <div className="status-bars">
         {(Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[]).map((s) => {

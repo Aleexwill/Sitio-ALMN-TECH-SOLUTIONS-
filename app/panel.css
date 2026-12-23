@@ -62,7 +62,9 @@
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 60px rgba(var(--blue-rgb), 0.08);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(var(--blue-rgb), 0.08);
 }
 .panel-card h1 {
   font-size: 28px;
@@ -1504,8 +1506,8 @@ li.is-active .doc-pin-n {
 }
 .gantt-grid {
   display: grid;
-  grid-template-columns: 220px minmax(var(--gantt-w), 1fr);
-  min-width: calc(220px + var(--gantt-w));
+  grid-template-columns: var(--gantt-label, 220px) minmax(var(--gantt-w), 1fr);
+  min-width: calc(var(--gantt-label, 220px) + var(--gantt-w));
 }
 .gantt-label {
   position: sticky;
@@ -1710,5 +1712,261 @@ li.is-active .doc-pin-n {
   .gantt-grid {
     grid-template-columns: 140px minmax(var(--gantt-w), 1fr);
     min-width: calc(140px + var(--gantt-w));
+  }
+}
+.billing-overview {
+  margin: 32px 0;
+}
+.attention-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.attention-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.attention-list li > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.attention-due {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+.attention-list li.attention-more {
+  display: block;
+  border-style: dashed;
+  text-align: center;
+}
+.install-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border: 1px solid var(--blue, #1a8cff);
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(26, 140, 255, 0.12), transparent);
+}
+.install-banner > p {
+  margin: 0;
+  flex: 1;
+}
+.install-banner img {
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.install-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.install-text p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.install-text svg {
+  display: inline;
+  vertical-align: -2px;
+}
+.install-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .install-banner {
+    flex-wrap: wrap;
+  }
+  .install-actions {
+    width: 100%;
+  }
+  .install-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* ---------- Responsive ---------- */
+/* Evita que grillas y flex crezcan más que la pantalla: el contenido ancho (Gantt, tablas) se desplaza dentro de su caja. */
+.panel-main :where(div, section, li, ol, ul, form, aside, article, fieldset, label, nav) {
+  min-width: 0;
+}
+.panel {
+  overflow-x: clip;
+}
+.panel-tabs {
+  scrollbar-width: none;
+}
+.panel-tabs::-webkit-scrollbar {
+  display: none;
+}
+.panel-tabs button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .panel-header {
+    height: 60px;
+    gap: 12px;
+  }
+  .panel-logo img {
+    height: 28px;
+  }
+  .panel-main {
+    padding-top: 16px;
+  }
+  .panel-tabs-row {
+    margin-bottom: 20px;
+    gap: 10px;
+  }
+  .panel-tabs {
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .panel-tabs button {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .panel-h {
+    font-size: 18px;
+  }
+  .card-toggle {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+  .card-toggle > div {
+    flex: 1 1 100%;
+  }
+  .card-progress {
+    width: auto;
+    flex: 1 1 auto;
+    margin-left: 0;
+  }
+  .detail {
+    padding: 16px;
+  }
+  .links-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .stat {
+    padding: 14px;
+  }
+  .stat strong {
+    font-size: 26px;
+  }
+  /* Tablas como tarjetas apiladas */
+  .table-wrap {
+    border: 0;
+    overflow: visible;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    display: none;
+  }
+  .table tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .table td:empty {
+    display: none;
+  }
+  .table .edit-row td {
+    display: block;
+  }
+  .table select {
+    width: 100%;
+  }
+  .charge-actions {
+    justify-content: flex-start;
+  }
+  .charge-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .pay-form {
+    grid-template-columns: 1fr;
+  }
+  .attention-list li {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .attention-due {
+    justify-items: start;
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: start;
+  }
+  .doc-workspace .doc-viewer-bar strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .doc-pick-hint {
+    white-space: normal;
+    width: calc(100% - 20px);
+    text-align: center;
+  }
+  .docs-actions {
+    flex-wrap: wrap;
+  }
+  .notify-client {
+    flex-wrap: wrap;
+  }
+  .new-client-done .form-actions,
+  .form-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 640px) {
+  .gantt {
+    --gantt-label: 128px;
+  }
+  .gantt-label {
+    padding-left: 10px;
+    padding-right: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat {
+    gap: 6px;
+    padding: 12px;
+    font-size: 13px;
+    align-content: space-between;
+  }
+  .stat strong {
+    font-size: 24px;
+  }
+  .stat strong.stat-money {
+    font-size: 15px;
+    overflow-wrap: anywhere;
   }
 }

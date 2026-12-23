@@ -78,3 +78,10 @@ directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Respond
 ## Cronograma (Gantt)
 
 - El cronograma se muestra como diagrama de Gantt con escala de días, semanas o meses según la duración, barras por estado, hitos (etapas de un día) y la línea de hoy.
+
+## App instalable y uso en celular
+
+- El portal es una app instalable (PWA): `public/manifest.webmanifest`, íconos `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` y un service worker mínimo (`public/sw.js`, sin caché, así los datos siempre están al día).
+- El cliente ve un aviso **Instala la app**: con botón **Instalar** en Android, Chrome y Edge, y con instrucciones de "Agregar a inicio" en iPhone y iPad. "Ahora no" lo oculta por 14 días; no aparece si ya está instalada.
+- Admin y portal se adaptan a celulares: pestañas desplazables, tablas como tarjetas, números en dos columnas y Gantt desplazable que arranca en la fecha de hoy.
+- El **Resumen** del admin muestra los cobros vencidos, por vencer, por cobrar y cobrados este mes, con la lista de los que requieren atención y su botón **Recordar**.
