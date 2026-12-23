@@ -3,8 +3,10 @@ import type { ReactNode } from 'react';
 import { LogOut } from 'lucide-react';
 import { ROLE_LABEL, type Profile } from '@/lib/db';
 import { signOut } from './use-session';
+import { InstallApp, useServiceWorker } from './install-app';
 
 export function PanelShell({ profile, title, children }: { profile: Profile; title: string; children: ReactNode }) {
+  useServiceWorker();
   return (
     <div className="panel">
       <header className="panel-header">
@@ -22,7 +24,10 @@ export function PanelShell({ profile, title, children }: { profile: Profile; tit
           </button>
         </div>
       </header>
-      <main className="panel-main">{children}</main>
+      <main className="panel-main">
+        {profile.role === 'cliente' && <InstallApp />}
+        {children}
+      </main>
     </div>
   );
 }

@@ -45,6 +45,152 @@ function dueText(s: ChargeState) {
   return `${formatDay(s.nextDue)} (${rel})`;
 }
 
+/** Abre WhatsApp con el recordatorio ya escrito (o avisa que falta el número). */
+function RemindButton({ c, s, info, onSent }: { c: Charge; s: ChargeState; info: string; onSent: () => void }) {
+  const phone = c.project?.client?.whatsapp_phone ?? '';
+  if (!phone) {
+    return (
+      <span className="muted small" title="Carga el WhatsApp del cliente en Usuarios">
+        Sin WhatsApp
+      </span>
+    );
+  }
+  return (
+    <a
+      className="btn btn-wa btn-xs"
+      href={whatsappUrl(phone, reminderMessage(c, s, info))}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onSent}
+    >
+      <MessageCircle size={14} /> Recordar
+    </a>
+  );
+}
+
+/** Suma por moneda, como texto (ej.: "150,00 US$ · 500,00 ARS"). */
+function moneyByCurrency(m: Map<string, number>) {
+  return m.size ? [...m].map(([cur, v]) => formatMoney(v, cur)).join(' · ') : '—';
+}
+
+/** Bloque de cobros para el Resumen del admin. */
+export function BillingSummary({ onOpen }: { onOpen: () => void }) {
+  const [charges, setCharges] = useState<Charge[] | null>(null);
+  const [info, setInfo] = useState('');
+  const [error, setError] = useState('');
+  const today = todayISO();
+
+  const load = useCallback(async () => {
+    try {
+      const [c, i] = await Promise.all([listCharges(), getPaymentInfo()]);
+      setCharges(c);
+      setInfo(i);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pudimos cargar los cobros.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error) return <p className="form-msg form-msg-error">{error}</p>;
+  if (charges === null) return <p className="muted">Cargando cobros…</p>;
+
+  const rows = charges.map((c) => ({ c, s: chargeState(c, today) }));
+  const month = today.slice(0, 7);
+  const collected = new Map<string, number>();
+  const toCollect = new Map<string, number>();
+  for (const { c, s } of rows) {
+    for (const p of c.payments) {
+      if (p.paid_at.startsWith(month)) collected.set(c.currency, (collected.get(c.currency) ?? 0) + p.amount);
+    }
+    if (!c.active) continue;
+    const pending =
+      c.type === 'fijo'
+        ? s.nextDue?.startsWith(month) || s.status === 'vencido'
+          ? s.balance
+          : 0
+        : monthlyPeriods(c, today).filter((p) => !p.paid && p.due.slice(0, 7) <= month).length * c.amount;
+    if (pending) toCollect.set(c.currency, (toCollect.get(c.currency) ?? 0) + pending);
+  }
+  const attention = rows
+    .filter(({ s }) => s.status === 'vencido' || s.status === 'por_vencer')
+    .sort((a, b) => (a.s.nextDue ?? '').localeCompare(b.s.nextDue ?? ''));
+
+  return (
+    <section className="billing-overview">
+      <div className="toolbar">
+        <h3 className="panel-h">Cobros</h3>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onOpen}>
+          Ver cobros
+        </button>
+      </div>
+      <div className="stats">
+        <button type="button" className="stat" onClick={onOpen}>
+          <span>Vencidos</span>
+          <strong className={attention.some(({ s }) => s.status === 'vencido') ? 'stat-alert' : ''}>
+            {rows.filter(({ s }) => s.status === 'vencido').length}
+          </strong>
+        </button>
+        <button type="button" className="stat" onClick={onOpen}>
+          <span>Por vencer (7 días)</span>
+          <strong>{rows.filter(({ s }) => s.status === 'por_vencer').length}</strong>
+        </button>
+        <button type="button" className="stat" onClick={onOpen}>
+          <span>Por cobrar (incluye vencidos)</span>
+          <strong className="stat-money">{moneyByCurrency(toCollect)}</strong>
+        </button>
+        <button type="button" className="stat" onClick={onOpen}>
+          <span>Cobrado este mes</span>
+          <strong className="stat-money">{moneyByCurrency(collected)}</strong>
+        </button>
+      </div>
+      {charges.length === 0 ? (
+        <p className="muted">
+          Todavía no hay cobros.{' '}
+          <button type="button" className="link-btn" onClick={onOpen}>
+            Crear el primero
+          </button>
+        </p>
+      ) : attention.length === 0 ? (
+        <p className="muted">No hay cobros vencidos ni por vencer.</p>
+      ) : (
+        <ul className="attention-list" aria-label="Cobros que requieren atención">
+          {attention.slice(0, 6).map(({ c, s }) => (
+            <li key={c.id}>
+              <div>
+                <strong>{c.project?.client?.full_name || c.project?.client?.email}</strong>
+                <span className="muted small">
+                  {c.concept} · {formatMoney(c.type === 'fijo' ? s.balance : c.amount, c.currency)}
+                  {c.type === 'mensual' ? ' / mes' : ''}
+                </span>
+              </div>
+              <div className="attention-due">
+                <StatusBadge s={s} />
+                <small className="muted">{dueText(s)}</small>
+              </div>
+              <RemindButton
+                c={c}
+                s={s}
+                info={info}
+                onSent={() => void updateCharge(c.id, { last_reminded_at: new Date().toISOString() }).then(load)}
+              />
+            </li>
+          ))}
+          {attention.length > 6 && (
+            <li className="attention-more">
+              <button type="button" className="link-btn" onClick={onOpen}>
+                Ver los {attention.length} cobros que requieren atención
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Cobros (solo admin): alta, estado, pagos y recordatorios por WhatsApp. */
 export function AdminBilling({ projects, me }: { projects: Project[]; me: Profile }) {
   const [charges, setCharges] = useState<Charge[] | null>(null);
@@ -203,9 +349,7 @@ export function AdminBilling({ projects, me }: { projects: Project[]; me: Profil
         </button>
         <div className="stat">
           <span>Cobrado este mes</span>
-          <strong className="stat-money">
-            {collected.size ? [...collected].map(([cur, v]) => formatMoney(v, cur)).join(' · ') : '—'}
-          </strong>
+          <strong className="stat-money">{moneyByCurrency(collected)}</strong>
         </div>
       </div>
 
@@ -384,7 +528,6 @@ export function AdminBilling({ projects, me }: { projects: Project[]; me: Profil
             </thead>
             <tbody>
               {visible.map(({ c, s }) => {
-                const phone = c.project?.client?.whatsapp_phone ?? '';
                 const unpaid = monthlyPeriods(c, today).filter((p) => !p.paid);
                 return (
                   <Fragment key={c.id}>
@@ -427,27 +570,19 @@ export function AdminBilling({ projects, me }: { projects: Project[]; me: Profil
                       </td>
                       <td>
                         <div className="charge-actions">
-                          {s.nextDue &&
-                            (phone ? (
-                              <a
-                                className="btn btn-wa btn-xs"
-                                href={whatsappUrl(phone, reminderMessage(c, s, info))}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  void act(
-                                    () => updateCharge(c.id, { last_reminded_at: new Date().toISOString() }),
-                                    'Recordatorio abierto en WhatsApp.',
-                                  )
-                                }
-                              >
-                                <MessageCircle size={14} /> Recordar
-                              </a>
-                            ) : (
-                              <span className="muted small" title="Carga el WhatsApp del cliente en Usuarios">
-                                Sin WhatsApp
-                              </span>
-                            ))}
+                          {s.nextDue && (
+                            <RemindButton
+                              c={c}
+                              s={s}
+                              info={info}
+                              onSent={() =>
+                                void act(
+                                  () => updateCharge(c.id, { last_reminded_at: new Date().toISOString() }),
+                                  'Recordatorio abierto en WhatsApp.',
+                                )
+                              }
+                            />
+                          )}
                           {s.nextDue && (
                             <button
                               type="button"
