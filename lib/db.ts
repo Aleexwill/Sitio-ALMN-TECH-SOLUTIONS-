@@ -108,6 +108,7 @@ export const EVENT_LABEL: Record<string, string> = {
   documento_compartido: 'Documento compartido',
   comentario_documento: 'Comentario del cliente en documento',
   consulta_documento: 'Consulta al cliente en documento',
+  modulo_completado: 'Módulo completado',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -215,10 +216,13 @@ export interface ScheduleItem {
   project_id: string;
   title: string;
   description: string;
-  start_date: string; // YYYY-MM-DD
-  end_date: string;
+  start_date: string | null; // YYYY-MM-DD; sin fecha = solo en el listado, no en el Gantt
+  end_date: string | null;
   status: StageStatus;
   position: number;
+  phase_id: string | null;
+  /** Etapa principal, si esta es una sub-etapa (un nivel). */
+  parent_id: string | null;
 }
 
 export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
@@ -233,23 +237,29 @@ export async function listSchedule(projectIds: string[]) {
   return check(
     await supabase()
       .from('web_schedule_items')
-      .select('id,project_id,title,description,start_date,end_date,status,position')
+      .select('id,project_id,title,description,start_date,end_date,status,position,phase_id,parent_id')
       .in('project_id', projectIds)
-      .order('start_date')
+      .order('start_date', { nullsFirst: false })
       .order('position')
+      .order('created_at')
       .overrideTypes<ScheduleItem[], { merge: false }>(),
   );
 }
 
 export async function addScheduleItem(
-  item: Pick<ScheduleItem, 'project_id' | 'title' | 'description' | 'start_date' | 'end_date'> & { created_by: string },
+  item: Pick<
+    ScheduleItem,
+    'project_id' | 'title' | 'description' | 'start_date' | 'end_date' | 'phase_id' | 'parent_id'
+  > & {
+    created_by: string;
+  },
 ) {
   check(await supabase().from('web_schedule_items').insert(item));
 }
 
 export async function updateScheduleItem(
   id: string,
-  fields: Partial<Pick<ScheduleItem, 'title' | 'description' | 'start_date' | 'end_date' | 'status'>>,
+  fields: Partial<Pick<ScheduleItem, 'title' | 'description' | 'start_date' | 'end_date' | 'status' | 'phase_id'>>,
 ) {
   check(await supabase().from('web_schedule_items').update(fields).eq('id', id));
 }
@@ -258,13 +268,87 @@ export async function deleteScheduleItem(id: string) {
   check(await supabase().from('web_schedule_items').delete().eq('id', id));
 }
 
+// ---------- Módulos (fases) de proyectos grandes ----------
+export type PhaseStatus = 'pendiente' | 'en_curso' | 'completado';
+
+export const PHASE_STATUS_LABEL: Record<PhaseStatus, string> = {
+  pendiente: 'Pendiente',
+  en_curso: 'En curso',
+  completado: 'Completado',
+};
+
+export interface ProjectPhase {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string;
+  position: number;
+  status: PhaseStatus;
+  started_on: string | null;
+  completed_on: string | null;
+}
+
+/** Módulos de uno o varios proyectos, en orden (RLS: el cliente solo los ve si el cronograma está compartido). */
+export async function listPhases(projectIds: string[]) {
+  if (projectIds.length === 0) return [];
+  return check(
+    await supabase()
+      .from('web_project_phases')
+      .select('id,project_id,title,description,position,status,started_on,completed_on')
+      .in('project_id', projectIds)
+      .order('position')
+      .order('created_at')
+      .overrideTypes<ProjectPhase[], { merge: false }>(),
+  );
+}
+
+export async function addPhase(
+  p: Pick<ProjectPhase, 'project_id' | 'title' | 'description' | 'position' | 'status'> & {
+    created_by: string;
+  },
+) {
+  check(await supabase().from('web_project_phases').insert(p));
+}
+
+/** Al pasar a "completado", la base completa sus etapas y arranca el módulo siguiente. */
+export async function updatePhase(
+  id: string,
+  fields: Partial<Pick<ProjectPhase, 'title' | 'description' | 'position' | 'status'>>,
+) {
+  check(await supabase().from('web_project_phases').update(fields).eq('id', id));
+}
+
+/** Borra el módulo; sus etapas quedan en el cronograma, sin módulo. */
+export async function deletePhase(id: string) {
+  check(await supabase().from('web_project_phases').delete().eq('id', id));
+}
+
+/** Reordena los módulos según la lista de ids. */
+export async function reorderPhases(ids: string[]) {
+  await Promise.all(ids.map((id, position) => updatePhase(id, { position })));
+}
+
 const STAGE_WEIGHT: Record<StageStatus, number> = { pendiente: 0, en_curso: 50, completada: 100 };
 
-/** Mismo cálculo que la base (web_recalc_progress): promedio de completada 100, en curso 50, pendiente 0. */
-export function stagesProgress(items: Pick<ScheduleItem, 'status'>[]) {
-  if (items.length === 0) return null;
-  return Math.round(items.reduce((n, i) => n + STAGE_WEIGHT[i.status], 0) / items.length);
+/**
+ * Mismo cálculo que la base (web_recalc_progress): promedio de completada 100, en curso 50, pendiente 0,
+ * contando solo etapas "hoja" (una etapa desglosada cuenta a través de sus sub-etapas) y los módulos sin etapas.
+ */
+export function stagesProgress(
+  items: Pick<ScheduleItem, 'id' | 'status' | 'parent_id' | 'phase_id'>[],
+  phases: Pick<ProjectPhase, 'id' | 'status'>[] = [],
+) {
+  const parents = new Set(items.map((i) => i.parent_id).filter(Boolean));
+  const weights = items.filter((i) => !parents.has(i.id)).map((i) => STAGE_WEIGHT[i.status]);
+  // Un módulo sin etapas cuenta como una etapa más (igual que web_project_progress).
+  for (const f of phases) {
+    if (!items.some((i) => i.phase_id === f.id)) weights.push(PHASE_WEIGHT[f.status]);
+  }
+  if (weights.length === 0) return null;
+  return Math.round(weights.reduce((n, w) => n + w, 0) / weights.length);
 }
+
+const PHASE_WEIGHT: Record<PhaseStatus, number> = { pendiente: 0, en_curso: 50, completado: 100 };
 
 /** Avance mostrado: un proyecto entregado siempre cuenta como 100 %. */
 export function projectProgress(p: Pick<Project, 'status' | 'progress'>) {

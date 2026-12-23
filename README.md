@@ -91,3 +91,13 @@ directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Respond
 - Admin → **Usuarios** → lápiz: el **email** (usuario de ingreso) se puede editar. Lo cambia la función `web-create-client` (`action: 'email'`) en la cuenta de ingreso y en el perfil.
 - Opción **enviar un acceso nuevo al email nuevo**: genera una contraseña temporal y la envía; si no, el usuario sigue con su contraseña de siempre.
 - Se rechaza si el email ya lo usa otra cuenta, o si la cuenta también pertenece a otra aplicación del proyecto. Los avisos pendientes salen al email nuevo.
+
+## Módulos, sub-etapas y etapas sin fecha
+
+- **Módulos** (`web_project_phases`): un proyecto grande (por ejemplo, un ERP) se divide en módulos en orden — Presupuesto, Compras, Ventas — cada uno con sus etapas, estado y avance.
+  - Al completar un módulo (a mano o porque se completaron todas sus etapas), sus etapas abiertas quedan completadas, **comienza el siguiente** y se avisa al cliente por email (`modulo_completado`) si el cronograma está compartido.
+  - El equipo los crea, ordena (↑ ↓) y completa con **Completar e iniciar «siguiente»**. Borrar un módulo no borra sus etapas.
+- **Sub-etapas** (`parent_id`, un nivel): cualquier etapa se desglosa con **+ Sub-etapa**. La etapa principal toma su estado y su rango de fechas de sus sub-etapas.
+- **Etapas sin fecha**: inicio y fin son opcionales. Las etapas sin fecha aparecen en la lista "Sin fecha todavía" y pasan al Gantt cuando se les asignan fechas.
+- **Gantt**: filas de módulo con barra de avance, sub-etapas anidadas y botones para ver todo el proyecto o el desglose de un módulo.
+- **Avance** (`web_project_progress`): promedio de las etapas sin sub-etapas, más cada módulo que aún no tiene etapas (pendiente 0 %, en curso 50 %, completado 100 %).

@@ -1976,3 +1976,380 @@ li.is-active .doc-pin-n {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+/* ---------- Módulos, sub-etapas y etapas sin fecha ---------- */
+.phase-pendiente {
+  color: var(--muted-foreground);
+}
+.phase-en_curso {
+  color: #7cc4ff;
+}
+.phase-completado {
+  color: #7ee2a8;
+}
+.phase-steps-wrap {
+  margin: 12px 0 4px;
+}
+.phase-steps-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.phase-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(180px, 1fr);
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.phase-step {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+}
+.phase-step.is-en_curso {
+  border-color: rgba(var(--blue-rgb), 0.7);
+  box-shadow: 0 0 0 1px rgba(var(--blue-rgb), 0.25);
+}
+.phase-step.is-completado {
+  opacity: 0.85;
+}
+.phase-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  font: 600 12px var(--font-mono);
+  color: var(--muted-foreground);
+}
+.phase-step.is-en_curso .phase-dot {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+.phase-step.is-completado .phase-dot {
+  border-color: #7ee2a8;
+  background: #7ee2a8;
+  color: #04070c;
+}
+.phase-body {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+  flex: 1;
+}
+.phase-body strong {
+  font-size: 14px;
+}
+.phase-body small {
+  font-size: 12px;
+}
+.phase-body .progress {
+  width: 100%;
+}
+.phase-body .stage,
+.phase-info .stage {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+
+/* Gantt: filas de módulo, sub-etapas */
+.gantt-focus {
+  margin: 12px 0 4px;
+}
+.gantt-focus-note {
+  margin: 4px 0 0;
+}
+.gantt-phase-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  background: var(--surface-2, #0f1824);
+  border-bottom: 1px solid var(--line);
+}
+.gantt-phase-label strong {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gantt-phase-label .stage {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+.gantt-phase-lane {
+  min-height: 40px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.gantt-phase-bar {
+  position: absolute;
+  top: 15px;
+  height: 10px;
+  border-radius: 99px;
+  background: rgba(124, 196, 255, 0.18);
+  border: 1px solid rgba(124, 196, 255, 0.55);
+  overflow: hidden;
+  z-index: 1;
+}
+.gantt-phase-bar i,
+.gantt-legend i.gantt-legend-phase {
+  display: block;
+  height: 100%;
+  background: #7cc4ff;
+}
+.gantt-phase-bar.phase-bar-completado {
+  border-color: #7ee2a8;
+}
+.gantt-phase-bar.phase-bar-completado i {
+  background: #7ee2a8;
+}
+.gantt-phase-bar.phase-bar-pendiente {
+  border-color: #5b6b80;
+  background: rgba(91, 107, 128, 0.15);
+}
+.gantt-phase-empty {
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  font: normal 11px var(--font-mono);
+  color: var(--muted-foreground);
+  z-index: 1;
+}
+.gantt-row-label.is-nested {
+  padding-left: 22px;
+}
+.gantt-row-label.is-child {
+  padding-left: 36px;
+  min-height: 40px;
+}
+.gantt-row-label.is-child strong {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.gantt-row-label strong svg {
+  display: inline;
+  vertical-align: -1px;
+}
+.gantt-bar.is-parent {
+  top: 20px;
+  height: 8px;
+  border-radius: 99px;
+  padding: 0;
+  overflow: visible;
+  opacity: 0.9;
+}
+.gantt-bar.is-parent em {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: -2px;
+  color: var(--muted-foreground);
+}
+.gantt-legend i.gantt-legend-parent {
+  height: 6px;
+  background: var(--muted-foreground);
+  border-radius: 99px;
+}
+
+/* Etapas sin fecha */
+.undated {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+}
+.undated-head {
+  margin: 0 0 8px;
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.undated ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.undated li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.undated li.is-child {
+  padding-left: 18px;
+}
+.undated li svg {
+  display: inline;
+  vertical-align: -1px;
+}
+.undated .stage {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+.stage-undated {
+  color: #ffd27a;
+}
+
+/* Editor del equipo */
+.phase-manager,
+.stage-editor {
+  margin-top: 20px;
+  display: grid;
+  gap: 10px;
+}
+.phase-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.phase-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--background);
+}
+.phase-list li.is-en_curso {
+  border-color: rgba(var(--blue-rgb), 0.6);
+}
+.phase-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  font: 600 12px var(--font-mono);
+}
+.phase-list li.is-en_curso .phase-num {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.phase-list li.is-completado .phase-num {
+  background: #7ee2a8;
+  border-color: #7ee2a8;
+  color: #04070c;
+}
+.phase-info {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.phase-tools,
+.stage-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.phase-form {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+  align-items: end;
+}
+.phase-form .form-actions {
+  grid-column: 1 / -1;
+}
+.stage-group {
+  display: grid;
+  gap: 6px;
+}
+.stage-group + .stage-group {
+  margin-top: 8px;
+}
+.stage-group-head {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.stage-list li.is-child {
+  margin-left: 24px;
+  background: transparent;
+}
+.stage-list li.is-child strong {
+  font-weight: 500;
+}
+.stage-list li strong svg {
+  display: inline;
+  vertical-align: -1px;
+}
+.stage-list li.stage-form-row {
+  display: block;
+  padding: 12px;
+}
+.stage-list li.stage-empty {
+  border-style: dashed;
+  background: transparent;
+}
+.stage-form .span-all,
+.stage-form-parent {
+  grid-column: 1 / -1;
+}
+.stage-form-parent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.stage-form {
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+}
+@media (max-width: 640px) {
+  .stage-form,
+  .phase-form {
+    grid-template-columns: 1fr;
+  }
+  .stage-list li {
+    flex-wrap: wrap;
+  }
+  .stage-list li.is-child {
+    margin-left: 12px;
+  }
+  .phase-steps {
+    grid-auto-columns: minmax(200px, 80%);
+  }
+}
+.stage-list li > .stage-tools {
+  display: flex;
+  margin-right: 0;
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .gantt-phase-label {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+  }
+}
