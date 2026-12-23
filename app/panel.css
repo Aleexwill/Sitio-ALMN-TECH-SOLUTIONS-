@@ -1020,3 +1020,28 @@ li.card:has(.card-toggle) {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Configuración */
+.settings {
+  display: grid;
+  gap: 16px;
+}
+.settings .panel-h {
+  margin: 8px 0 0;
+}
+.settings-status dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0;
+}
+.settings-status dt {
+  color: var(--muted-foreground);
+}
+.settings-status dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.settings-status p {
+  margin: 12px 0 0;
+}

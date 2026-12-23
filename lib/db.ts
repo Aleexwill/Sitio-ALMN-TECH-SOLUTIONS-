@@ -258,6 +258,53 @@ export function formatDay(day: string) {
   return new Date(y, m - 1, d).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+// ---------- Configuración del envío (solo admin) ----------
+export type SettingKey = 'site_url' | 'notify_from';
+
+export async function getSettings() {
+  const rows = check(
+    await supabase()
+      .from('web_settings')
+      .select('key,value')
+      .overrideTypes<{ key: SettingKey; value: string }[], { merge: false }>(),
+  );
+  return Object.fromEntries(rows.map((r) => [r.key, r.value])) as Partial<Record<SettingKey, string>>;
+}
+
+/** Guarda un valor; vacío lo borra (vuelve al predeterminado). */
+export async function saveSetting(key: SettingKey, value: string) {
+  if (!value) {
+    check(await supabase().from('web_settings').delete().eq('key', key));
+    return;
+  }
+  check(await supabase().from('web_settings').upsert({ key, value }));
+}
+
+export interface EmailStatus {
+  resend_configured: boolean;
+  from: string;
+  from_source: string;
+  site_url: string;
+  sent?: boolean;
+  id?: string | null;
+  error?: string;
+}
+
+/** Estado del envío o, con `to`, envía un correo de prueba (Edge Function web-email-test). */
+export async function emailTest(to?: string): Promise<EmailStatus> {
+  const { data, error } = await supabase().functions.invoke<EmailStatus>('web-email-test', {
+    body: to ? { action: 'send', to } : {},
+  });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const body = ctx ? ((await ctx.json().catch(() => null)) as EmailStatus | null) : null;
+    if (body?.error) return body;
+    throw new Error(error.message);
+  }
+  if (!data) throw new Error('No pudimos consultar el estado del envío.');
+  return data;
+}
+
 // ---------- Alta de clientes (solo admin, vía Edge Function) ----------
 export interface NewClient {
   email: string;
