@@ -18,6 +18,11 @@ export function useSession(): SessionState {
     let alive = true;
     const load = async (session: Session | null) => {
       if (!session) return alive && setState({ status: 'signed-out' });
+      // Clave temporal: hasta cambiarla solo se puede usar /acceso.
+      if (mustChangePassword(session) && window.location.pathname !== '/acceso') {
+        window.location.replace('/acceso');
+        return;
+      }
       try {
         const profile = await getMyProfile(session.user.id);
         if (!alive) return;
@@ -37,6 +42,11 @@ export function useSession(): SessionState {
   }, []);
 
   return state;
+}
+
+/** Cuenta creada con clave temporal: debe elegir una propia en el primer ingreso. */
+export function mustChangePassword(session: Session): boolean {
+  return session.user.user_metadata?.must_change_password === true;
 }
 
 export async function signOut() {
