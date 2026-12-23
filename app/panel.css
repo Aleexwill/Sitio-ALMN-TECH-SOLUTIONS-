@@ -1067,3 +1067,12 @@ td:has(> .icon-btn) {
   display: inline-grid;
   vertical-align: middle;
 }
+.toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notif-error {
+  display: block;
+  max-width: 420px;
+}
