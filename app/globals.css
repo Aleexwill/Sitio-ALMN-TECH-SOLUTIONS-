@@ -723,6 +723,12 @@ h2 {
 .terminal .btn {
   justify-self: start;
 }
+.terminal-ok {
+  color: #7ee2a8 !important;
+}
+.terminal-error {
+  color: #ff9a9a !important;
+}
 .terminal-note {
   margin: 0;
   font: 12px var(--font-mono);

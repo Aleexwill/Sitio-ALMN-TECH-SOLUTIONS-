@@ -1,7 +1,7 @@
 // Contenido editable del sitio. Ajusta textos y datos de contacto aquí.
 
 export const contact = {
-  // Completa al menos uno para activar el formulario y los botones de contacto.
+  // Canales visibles en la sección de contacto (el formulario guarda en la base de datos).
   email: '', // ej. 'contacto@tudominio.com'
   whatsapp: '', // solo números con código de país, ej. '5491100000000'
 };

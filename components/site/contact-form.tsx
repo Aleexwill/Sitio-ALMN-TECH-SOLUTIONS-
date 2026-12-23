@@ -1,29 +1,34 @@
 'use client';
 import { useState, type SyntheticEvent } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { contact } from '@/lib/site';
+import { sendContactRequest } from '@/lib/db';
+import { text } from '@/lib/form';
+import { normalizePhone } from '@/lib/whatsapp';
+
+type State = 'idle' | 'sending' | 'sent' | 'error';
 
 export function ContactForm() {
-  const [sent, setSent] = useState(false);
-  const enabled = Boolean(contact.email || contact.whatsapp);
+  const [state, setState] = useState<State>('idle');
 
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
+  async function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!enabled) return;
-    const data = new FormData(e.currentTarget);
-    const field = (key: string) => {
-      const value = data.get(key);
-      return typeof value === 'string' ? value.trim() : '';
-    };
-    const name = field('nombre');
-    const company = field('empresa');
-    const message = field('mensaje');
-    const body = `Hola, soy ${name}${company ? ` de ${company}` : ''}.\n\n${message}`;
-    const url = contact.email
-      ? `mailto:${contact.email}?subject=${encodeURIComponent('Nuevo proyecto')}&body=${encodeURIComponent(body)}`
-      : `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(body)}`;
-    window.open(url, '_blank', 'noopener');
-    setSent(true);
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const field = (key: string) => text(data, key);
+    setState('sending');
+    try {
+      await sendContactRequest({
+        name: field('nombre'),
+        company: field('empresa'),
+        email: field('email'),
+        message: field('mensaje'),
+        whatsapp_phone: normalizePhone(field('whatsapp')),
+      });
+      form.reset();
+      setState('sent');
+    } catch {
+      setState('error');
+    }
   }
 
   return (
@@ -37,20 +42,50 @@ export function ContactForm() {
       <div className="terminal-body">
         <label>
           <span>&gt; nombre</span>
-          <input name="nombre" required autoComplete="name" placeholder="Tu nombre" />
+          <input name="nombre" required minLength={2} maxLength={120} autoComplete="name" placeholder="Tu nombre" />
+        </label>
+        <label>
+          <span>&gt; email</span>
+          <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="tu@email.com" />
+        </label>
+        <label>
+          <span>&gt; whatsapp</span>
+          <input
+            name="whatsapp"
+            type="tel"
+            maxLength={20}
+            autoComplete="tel"
+            placeholder="Opcional, con código de país: +54 9 11 2233 4455"
+          />
         </label>
         <label>
           <span>&gt; empresa</span>
-          <input name="empresa" autoComplete="organization" placeholder="Opcional" />
+          <input name="empresa" maxLength={120} autoComplete="organization" placeholder="Opcional" />
         </label>
         <label>
           <span>&gt; necesidad</span>
-          <textarea name="mensaje" required rows={4} placeholder="¿Qué te gustaría resolver?" />
+          <textarea
+            name="mensaje"
+            required
+            minLength={5}
+            maxLength={4000}
+            rows={4}
+            placeholder="¿Qué te gustaría resolver?"
+          />
         </label>
-        <button type="submit" className="btn btn-primary" disabled={!enabled}>
-          {sent ? 'Señal enviada' : 'Enviar señal'} <ArrowUpRight size={18} />
+        <button type="submit" className="btn btn-primary" disabled={state === 'sending'}>
+          {state === 'sending' ? 'Enviando…' : 'Enviar señal'} <ArrowUpRight size={18} />
         </button>
-        {!enabled && <p className="terminal-note">Canal de contacto en configuración.</p>}
+        {state === 'sent' && (
+          <p className="terminal-note terminal-ok" role="status">
+            ✓ Señal recibida. Te contactaremos pronto.
+          </p>
+        )}
+        {state === 'error' && (
+          <p className="terminal-note terminal-error" role="alert">
+            No pudimos enviar tu mensaje. Revisa los datos e intenta de nuevo.
+          </p>
+        )}
       </div>
     </form>
   );

@@ -30,6 +30,7 @@ export default function Home() {
           <a href="#soluciones">Soluciones</a>
           <a href="#metodo">Método</a>
           <a href="#resultados">Resultados</a>
+          <a href="/acceso">Acceso</a>
           <a href="#contacto" className="btn btn-ghost">
             Hablemos <ArrowUpRight size={16} />
           </a>
