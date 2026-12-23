@@ -85,3 +85,9 @@ directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Respond
 - El cliente ve un aviso **Instala la app**: con botón **Instalar** en Android, Chrome y Edge, y con instrucciones de "Agregar a inicio" en iPhone y iPad. "Ahora no" lo oculta por 14 días; no aparece si ya está instalada.
 - Admin y portal se adaptan a celulares: pestañas desplazables, tablas como tarjetas, números en dos columnas y Gantt desplazable que arranca en la fecha de hoy.
 - El **Resumen** del admin muestra los cobros vencidos, por vencer, por cobrar y cobrados este mes, con la lista de los que requieren atención y su botón **Recordar**.
+
+## Corregir el email de un usuario
+
+- Admin → **Usuarios** → lápiz: el **email** (usuario de ingreso) se puede editar. Lo cambia la función `web-create-client` (`action: 'email'`) en la cuenta de ingreso y en el perfil.
+- Opción **enviar un acceso nuevo al email nuevo**: genera una contraseña temporal y la envía; si no, el usuario sigue con su contraseña de siempre.
+- Se rechaza si el email ya lo usa otra cuenta, o si la cuenta también pertenece a otra aplicación del proyecto. Los avisos pendientes salen al email nuevo.

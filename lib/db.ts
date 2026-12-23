@@ -161,7 +161,7 @@ export async function listProfiles(role?: Role) {
   return check(await q.overrideTypes<Profile[], { merge: false }>());
 }
 
-/** Datos de contacto de cualquier usuario (RLS: solo admin). El email no se edita: es el usuario de ingreso. */
+/** Datos de contacto de cualquier usuario (RLS: solo admin). El email se cambia con changeEmail. */
 export async function updateProfileData(
   id: string,
   fields: Pick<Profile, 'full_name' | 'company' | 'phone' | 'whatsapp_phone'>,
@@ -348,6 +348,14 @@ export async function createClientAccount(c: NewClient): Promise<NewClientResult
 /** Nuevo acceso (contraseña temporal) para un usuario existente; opcionalmente lo envía por email. */
 export async function resetAccess(id: string, sendEmail: boolean): Promise<NewClientResult> {
   return invokeAccess({ action: 'reset', id, send_email: sendEmail });
+}
+
+/**
+ * Corrige el email (usuario de ingreso) de un usuario. Con sendAccess genera además
+ * una contraseña temporal y la envía al email nuevo.
+ */
+export async function changeEmail(id: string, email: string, sendAccess: boolean): Promise<NewClientResult> {
+  return invokeAccess({ action: 'email', id, email, send_access: sendAccess });
 }
 
 async function invokeAccess(body: Record<string, unknown>): Promise<NewClientResult> {

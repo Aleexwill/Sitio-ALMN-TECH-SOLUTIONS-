@@ -1970,3 +1970,9 @@ li.is-active .doc-pin-n {
     overflow-wrap: anywhere;
   }
 }
+.email-changed {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

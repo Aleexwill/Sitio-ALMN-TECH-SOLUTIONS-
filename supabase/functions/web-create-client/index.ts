@@ -1,6 +1,7 @@
 // Edge Function "web-create-client" (solo admin):
 //   POST { email, full_name, company?, phone?, whatsapp_phone? }  → crea un cliente.
 //   POST { action: 'reset', id, send_email? }                     → nuevo acceso para un usuario existente.
+//   POST { action: 'email', id, email, send_access? }             → corrige el email (usuario de ingreso).
 // Las cuentas quedan con contraseña temporal y el portal exige cambiarla en el primer ingreso.
 // La contraseña temporal no se guarda en ninguna tabla: solo se devuelve al admin y, si se pide, va por email.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.121.0';
@@ -13,7 +14,10 @@ const cors = {
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 
 const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 function tempPassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -38,7 +42,10 @@ async function sendAccessEmail(
   const login = `${site}/acceso`;
   const hello = `Hola ${p.full_name || ''}`.trim();
   const lines = !p.password
-    ? [`${hello}, te dimos acceso al portal de clientes de ALMN Projects.`, `Ingresa con tu email (${p.email}) y tu contraseña habitual.`]
+    ? [
+        `${hello}, te dimos acceso al portal de clientes de ALMN Projects.`,
+        `Ingresa con tu email (${p.email}) y tu contraseña habitual.`,
+      ]
     : [
         p.reset
           ? `${hello}, te enviamos un nuevo acceso al portal de ALMN Projects. La contraseña anterior ya no funciona.`
@@ -86,7 +93,8 @@ Deno.serve(async (req) => {
   // ---------- Nuevo acceso para un usuario existente ----------
   if (body.action === 'reset') {
     const id = clean(body.id, 64);
-    if (id === me.user?.id) return reply({ error: 'Para tu propia cuenta usa "¿Olvidaste tu contraseña?" en /acceso.' }, 400);
+    if (id === me.user?.id)
+      return reply({ error: 'Para tu propia cuenta usa "¿Olvidaste tu contraseña?" en /acceso.' }, 400);
     const { data: profile } = await admin.from('web_profiles').select('id,email,full_name').eq('id', id).maybeSingle();
     if (!profile) return reply({ error: 'Usuario no encontrado.' }, 404);
     const { data: current, error: getErr } = await admin.auth.admin.getUserById(id);
@@ -107,6 +115,57 @@ Deno.serve(async (req) => {
       existing: false,
       password,
       emailed: Boolean(body.send_email) && !emailError,
+      email_error: emailError,
+    });
+  }
+
+  // ---------- Corregir el email (usuario de ingreso) ----------
+  if (body.action === 'email') {
+    const id = clean(body.id, 64);
+    const email = clean(body.email, 254).toLowerCase();
+    const self = id === me.user?.id;
+    const sendAccess = Boolean(body.send_access) && !self;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: 'Email inválido.' }, 400);
+    const { data: profile } = await admin.from('web_profiles').select('id,email,full_name').eq('id', id).maybeSingle();
+    if (!profile) return reply({ error: 'Usuario no encontrado.' }, 404);
+    if (profile.email.toLowerCase() === email) return reply({ error: 'Ese ya es el email actual.' }, 400);
+    const { data: current, error: getErr } = await admin.auth.admin.getUserById(id);
+    if (getErr || !current.user) return reply({ error: 'No encontramos la cuenta de ingreso de ese usuario.' }, 404);
+    // Las cuentas compartidas con otra aplicación del proyecto no se tocan: cambiaría su ingreso allí también.
+    if (current.user.user_metadata?.app !== 'almn-web') {
+      return reply(
+        { error: 'Esta cuenta también se usa en otra aplicación; su email no se puede cambiar desde aquí.' },
+        409,
+      );
+    }
+    const { data: takenProfile } = await admin.from('web_profiles').select('id').ilike('email', email).maybeSingle();
+    const { data: takenAuth } = await admin.rpc('web_find_auth_user', { p_email: email });
+    if ((takenProfile && takenProfile.id !== id) || (takenAuth && takenAuth !== id)) {
+      return reply({ error: 'Ese email ya lo usa otra cuenta.' }, 409);
+    }
+    const password = sendAccess ? tempPassword() : null;
+    const { error } = await admin.auth.admin.updateUserById(id, {
+      email,
+      email_confirm: true,
+      ...(password ? { password, user_metadata: { ...current.user.user_metadata, must_change_password: true } } : {}),
+    });
+    if (error) return reply({ error: error.message }, 400);
+    const { error: profErr } = await admin.from('web_profiles').update({ email }).eq('id', id);
+    if (profErr) {
+      // Deja la cuenta como estaba para no separar el ingreso del perfil.
+      await admin.auth.admin.updateUserById(id, { email: profile.email, email_confirm: true });
+      return reply({ error: profErr.message }, 400);
+    }
+    const emailError = password
+      ? await sendAccessEmail(admin, { email, full_name: profile.full_name, password, reset: true })
+      : null;
+    return reply({
+      id,
+      email,
+      previous_email: profile.email,
+      existing: false,
+      password,
+      emailed: Boolean(password) && !emailError,
       email_error: emailError,
     });
   }
