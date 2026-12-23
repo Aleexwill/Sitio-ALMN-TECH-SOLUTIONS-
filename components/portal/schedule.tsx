@@ -1,6 +1,17 @@
 'use client';
 import { Fragment, useCallback, useEffect, useState, type SyntheticEvent } from 'react';
-import { ArrowDown, ArrowUp, CalendarDays, Check, CornerDownRight, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Check,
+  CornerDownRight,
+  Layers,
+  Pencil,
+  Plus,
+  Presentation,
+  Trash2,
+} from 'lucide-react';
 import {
   PHASE_STATUS_LABEL,
   STAGE_STATUS_LABEL,
@@ -519,6 +530,21 @@ export function Timeline({ items, phases = [] }: { items: ScheduleItem[]; phases
   );
 }
 
+/** Abre la presentación del cronograma (pantalla completa y PDF) en otra pestaña. */
+export function PresentLink({ projectId }: { projectId: string }) {
+  return (
+    <a
+      className="btn btn-ghost btn-xs present-link"
+      href={`/cronograma?proyecto=${encodeURIComponent(projectId)}`}
+      target="_blank"
+      rel="noopener"
+      title="Vista para presentar en pantalla completa o descargar en PDF"
+    >
+      <Presentation size={14} /> Presentar / PDF
+    </a>
+  );
+}
+
 // ---------- Edición (equipo) ----------
 
 interface StageFields {
@@ -647,6 +673,11 @@ function PhaseManager({
   const [adding, setAdding] = useState(false);
   const next = (f: ProjectPhase) => phases.slice(phases.indexOf(f) + 1).find((x) => x.status === 'pendiente') ?? null;
 
+  const allDone = (f: ProjectPhase) => {
+    const own = items.filter((i) => i.phase_id === f.id);
+    return own.length > 0 && own.every((i) => i.status === 'completada');
+  };
+
   function setStatus(f: ProjectPhase, status: PhaseStatus) {
     if (status === 'completado') {
       const n = next(f);
@@ -702,7 +733,8 @@ function PhaseManager({
       {phases.length === 0 && !adding && (
         <p className="muted small">
           ¿Proyecto grande? Divídelo en módulos en orden (por ejemplo, en un ERP: Presupuesto, Compras, Ventas). Cada
-          módulo tiene su cronograma y estado, y al completarlo comienza el siguiente.
+          módulo tiene su cronograma y estado; pasa a «en curso» cuando empieza una de sus etapas y, al completarlo,
+          comienza el siguiente.
         </p>
       )}
       {phases.length > 0 && (
@@ -715,6 +747,9 @@ function PhaseManager({
                 <div className="phase-info">
                   <strong>{f.title}</strong>
                   <ProgressBar value={phaseProgress(f, items)} />
+                  {f.status === 'en_curso' && allDone(f) && (
+                    <small className="phase-ready">Todas sus etapas están completas: ya puedes cerrarlo.</small>
+                  )}
                 </div>
                 <select
                   aria-label={`Estado del módulo ${f.title}`}
@@ -1016,6 +1051,7 @@ export function ProjectSchedule({ project, me, onChanged }: { project: Project; 
           </label>
         )}
         {isStaff && shared && <NotifyClient project={project} kind="cronograma" id={project.id} />}
+        {(isStaff || project.schedule_shared) && <PresentLink projectId={project.id} />}
       </div>
 
       <ProgressBar value={progress} />

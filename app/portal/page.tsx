@@ -19,7 +19,7 @@ import {
   type ProjectPhase,
   type ScheduleItem,
 } from '@/lib/db';
-import { PhaseSteps, ProgressBar, StageBadge, Timeline } from '@/components/portal/schedule';
+import { PhaseSteps, PresentLink, ProgressBar, StageBadge, Timeline } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
 import { text } from '@/lib/form';
 import { solutions } from '@/lib/site';
@@ -320,6 +320,7 @@ function ClientSchedule({
           <div className="board-head">
             <h3 className="panel-h">{p.title}</h3>
             <StatusBadge status={p.status} />
+            <PresentLink projectId={p.id} />
           </div>
           <ProgressBar value={projectProgress(p)} />
           <PhaseSteps

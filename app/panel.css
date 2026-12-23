@@ -2353,3 +2353,285 @@ li.is-active .doc-pin-n {
     gap: 3px;
   }
 }
+
+/* ---------- Presentación del cronograma (/cronograma) ---------- */
+.present {
+  min-height: 100svh;
+  padding: 0 clamp(16px, 4vw, 48px) 48px;
+}
+.present-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  background: rgba(4, 7, 12, 0.9);
+  backdrop-filter: blur(10px);
+}
+.present-bar-hint {
+  margin-right: auto;
+}
+.present-doc {
+  max-width: 1280px;
+  margin: 8px auto 0;
+  display: grid;
+  gap: 28px;
+}
+.present-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.present-head img {
+  height: 44px;
+  width: auto;
+  flex: none;
+}
+.present-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.present-kicker {
+  margin: 0 0 4px;
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.present-head h1 {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 40px);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.present-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+.present-meta span + span::before {
+  content: '·';
+  margin-right: 16px;
+  color: var(--line-strong);
+}
+.present-kpis {
+  display: grid;
+  grid-template-columns: 2fr repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.present-kpi {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.present-kpi span {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.present-kpi strong {
+  font-size: 20px;
+  font-weight: 500;
+}
+.present-kpi-progress .progress-track {
+  height: 12px;
+}
+.present-kpi-progress .progress strong {
+  font-size: 22px;
+}
+.present-section h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.present-gantt .gantt-row-label strong {
+  font-size: 15px;
+}
+.present-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.present-table th {
+  text-align: left;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.present-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.present-table td:nth-child(2),
+.present-table td:nth-child(3) {
+  white-space: nowrap;
+}
+.present-table tr.present-group td {
+  padding-top: 16px;
+  font-weight: 600;
+  font-size: 15px;
+  border-bottom-color: var(--line-strong);
+}
+.present-table tr.present-group small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.present-table tr.is-child td:first-child {
+  padding-left: 28px;
+  color: var(--muted-foreground);
+}
+.present-table .stage {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+.present-foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.present-link {
+  white-space: nowrap;
+}
+.board-head .present-link {
+  margin-left: auto;
+}
+:fullscreen .present {
+  overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .present-head {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .present-bar-hint {
+    display: none;
+  }
+  .present-bar .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .present-kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+  .present-kpi-progress {
+    grid-column: 1 / -1;
+  }
+  .present-table td:nth-child(2),
+  .present-table td:nth-child(3) {
+    white-space: normal;
+  }
+}
+
+/* PDF / impresión: A4 apaisado, mismos colores de la marca y Gantt completo en el ancho de la página. */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  html,
+  body {
+    background: var(--background) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print,
+  .gantt-focus,
+  .gantt-focus-note,
+  .install-banner {
+    display: none !important;
+  }
+  .present {
+    padding: 0;
+    min-height: 0;
+  }
+  .present-doc {
+    max-width: none;
+    margin: 0;
+    gap: 16px;
+  }
+  .present-head h1 {
+    font-size: 26px;
+  }
+  .present-kpis {
+    grid-template-columns: 2fr repeat(4, 1fr);
+  }
+  .present-kpi {
+    padding: 10px 12px;
+  }
+  .phase-steps {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    overflow: visible;
+  }
+  .gantt-scroll {
+    overflow: visible !important;
+  }
+  .gantt-grid {
+    grid-template-columns: 190px 1fr !important;
+    min-width: 0 !important;
+  }
+  .gantt-units span {
+    font-size: 9px;
+  }
+  .gantt-label,
+  .gantt-lane,
+  .present-table tr,
+  .phase-step,
+  .present-kpi {
+    break-inside: avoid;
+  }
+  .present-detail {
+    break-before: page;
+  }
+  .present-table thead {
+    display: table-header-group;
+  }
+}
+.phase-ready {
+  color: #7ee2a8;
+  font-size: 12px;
+}
+.present-doc > *,
+.present-head > div {
+  min-width: 0;
+}
+.present-table-wrap {
+  overflow-x: auto;
+}
+@media (max-width: 640px) {
+  .present-table {
+    font-size: 13px;
+  }
+  .present-table td,
+  .present-table th {
+    padding: 6px;
+  }
+  .present-table td small {
+    display: block;
+  }
+}
+@media print {
+  .present-table-wrap {
+    overflow: visible;
+  }
+}

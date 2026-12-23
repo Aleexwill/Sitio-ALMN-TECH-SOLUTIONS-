@@ -175,6 +175,20 @@ export async function setProfileAccess(id: string, fields: Partial<Pick<Profile,
 }
 
 // ---------- Proyectos ----------
+/** Un proyecto (RLS: el equipo ve todos; el cliente, solo los suyos). */
+export async function getProject(id: string) {
+  return (
+    check(
+      await supabase()
+        .from('web_projects')
+        .select(PROJECT_SELECT)
+        .eq('id', id)
+        .limit(1)
+        .overrideTypes<Project[], { merge: false }>(),
+    )[0] ?? null
+  );
+}
+
 export async function listProjects(filter: { status?: ProjectStatus; clientId?: string } = {}) {
   let q = supabase().from('web_projects').select(PROJECT_SELECT).order('updated_at', { ascending: false });
   if (filter.status) q = q.eq('status', filter.status);
