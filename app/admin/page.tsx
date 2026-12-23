@@ -1,15 +1,26 @@
-'use client';
-import '../panel.css';
-import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
-import { MessageCircle, Plus, RefreshCw } from 'lucide-react';
-import { useSession } from '@/components/portal/use-session';
-import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
-import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
+"use client";
+import "../panel.css";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type SyntheticEvent,
+} from "react";
+import { MessageCircle, Plus, RefreshCw } from "lucide-react";
+import { useSession } from "@/components/portal/use-session";
+import {
+  Loading,
+  PanelMessage,
+  PanelShell,
+} from "@/components/portal/panel-shell";
+import { ProjectDetail, StatusBadge } from "@/components/portal/project-detail";
 import {
   LEAD_STATUS_LABEL,
   PROJECT_STATUS_LABEL,
   ROLE_LABEL,
   EVENT_LABEL,
+  createClientAccount,
   createProject,
   listNotifications,
   formatDate,
@@ -19,18 +30,24 @@ import {
   setProfileAccess,
   updateLead,
   type Lead,
+  type NewClientResult,
   type NotificationRow,
   type LeadStatus,
   type Profile,
   type Project,
   type ProjectStatus,
   type Role,
-} from '@/lib/db';
-import { text } from '@/lib/form';
-import { whatsappUrl } from '@/lib/whatsapp';
-import { solutions } from '@/lib/site';
+} from "@/lib/db";
+import { text } from "@/lib/form";
+import { normalizePhone, whatsappUrl } from "@/lib/whatsapp";
+import { solutions } from "@/lib/site";
 
-type Tab = 'resumen' | 'solicitudes' | 'proyectos' | 'usuarios' | 'notificaciones';
+type Tab =
+  | "resumen"
+  | "solicitudes"
+  | "proyectos"
+  | "usuarios"
+  | "notificaciones";
 
 interface Data {
   projects: Project[];
@@ -42,33 +59,42 @@ export default function AdminPage() {
   const state = useSession();
 
   useEffect(() => {
-    if (state.status === 'signed-out') window.location.replace('/acceso');
-    if (state.status === 'ready' && state.profile.role === 'cliente') window.location.replace('/portal');
+    if (state.status === "signed-out") window.location.replace("/acceso");
+    if (state.status === "ready" && state.profile.role === "cliente")
+      window.location.replace("/portal");
   }, [state]);
 
-  if (state.status === 'no-access') {
+  if (state.status === "no-access") {
     return (
       <PanelMessage title="Sin acceso">
-        <p>Tu cuenta no tiene permisos para el panel. <a href="/acceso">Volver</a></p>
+        <p>
+          Tu cuenta no tiene permisos para el panel.{" "}
+          <a href="/acceso">Volver</a>
+        </p>
       </PanelMessage>
     );
   }
-  if (state.status !== 'ready' || state.profile.role === 'cliente') return <Loading />;
+  if (state.status !== "ready" || state.profile.role === "cliente")
+    return <Loading />;
   return <AdminPanel me={state.profile} />;
 }
 
 function AdminPanel({ me }: { me: Profile }) {
-  const [tab, setTab] = useState<Tab>('resumen');
+  const [tab, setTab] = useState<Tab>("resumen");
   const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setError('');
+    setError("");
     try {
-      const [projects, leads, profiles] = await Promise.all([listProjects(), listLeads(), listProfiles()]);
+      const [projects, leads, profiles] = await Promise.all([
+        listProjects(),
+        listLeads(),
+        listProfiles(),
+      ]);
       setData({ projects, leads, profiles });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No pudimos cargar los datos.');
+      setError(e instanceof Error ? e.message : "No pudimos cargar los datos.");
     }
   }, []);
 
@@ -77,13 +103,21 @@ function AdminPanel({ me }: { me: Profile }) {
   }, [load]);
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'resumen', label: 'Resumen' },
-    { id: 'solicitudes', label: 'Solicitudes', count: data?.leads.filter((l) => l.status === 'nuevo').length },
-    { id: 'proyectos', label: 'Proyectos', count: data?.projects.filter((p) => p.status === 'solicitado').length },
-    ...(me.role === 'admin'
+    { id: "resumen", label: "Resumen" },
+    {
+      id: "solicitudes",
+      label: "Solicitudes",
+      count: data?.leads.filter((l) => l.status === "nuevo").length,
+    },
+    {
+      id: "proyectos",
+      label: "Proyectos",
+      count: data?.projects.filter((p) => p.status === "solicitado").length,
+    },
+    ...(me.role === "admin"
       ? [
-          { id: 'usuarios' as Tab, label: 'Usuarios' },
-          { id: 'notificaciones' as Tab, label: 'Notificaciones' },
+          { id: "usuarios" as Tab, label: "Usuarios" },
+          { id: "notificaciones" as Tab, label: "Notificaciones" },
         ]
       : []),
   ];
@@ -96,8 +130,8 @@ function AdminPanel({ me }: { me: Profile }) {
             <button
               key={t.id}
               type="button"
-              className={tab === t.id ? 'is-active' : ''}
-              aria-current={tab === t.id ? 'page' : undefined}
+              className={tab === t.id ? "is-active" : ""}
+              aria-current={tab === t.id ? "page" : undefined}
               onClick={() => setTab(t.id)}
             >
               {t.label}
@@ -105,7 +139,11 @@ function AdminPanel({ me }: { me: Profile }) {
             </button>
           ))}
         </nav>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => void load()}
+        >
           <RefreshCw size={15} /> Actualizar
         </button>
       </div>
@@ -117,13 +155,13 @@ function AdminPanel({ me }: { me: Profile }) {
       )}
       {!data ? (
         !error && <p className="muted">Cargando datos…</p>
-      ) : tab === 'resumen' ? (
+      ) : tab === "resumen" ? (
         <Summary data={data} go={setTab} />
-      ) : tab === 'solicitudes' ? (
+      ) : tab === "solicitudes" ? (
         <Leads leads={data.leads} me={me} onChanged={load} />
-      ) : tab === 'proyectos' ? (
+      ) : tab === "proyectos" ? (
         <Projects data={data} me={me} onChanged={load} />
-      ) : tab === 'usuarios' ? (
+      ) : tab === "usuarios" ? (
         <Users profiles={data.profiles} me={me} onChanged={load} />
       ) : (
         <Notifications />
@@ -134,19 +172,34 @@ function AdminPanel({ me }: { me: Profile }) {
 
 // ---------- Resumen ----------
 function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
-  const active = data.projects.filter((p) => !['entregado', 'cancelado'].includes(p.status)).length;
+  const active = data.projects.filter(
+    (p) => !["entregado", "cancelado"].includes(p.status),
+  ).length;
   const byRole = (r: Role) => data.profiles.filter((p) => p.role === r).length;
   const cards = [
-    { label: 'Solicitudes nuevas', value: data.leads.filter((l) => l.status === 'nuevo').length, tab: 'solicitudes' as Tab },
-    { label: 'Proyectos activos', value: active, tab: 'proyectos' as Tab },
-    { label: 'Clientes', value: byRole('cliente'), tab: 'usuarios' as Tab },
-    { label: 'Equipo (admin + funcionarios)', value: byRole('admin') + byRole('funcionario'), tab: 'usuarios' as Tab },
+    {
+      label: "Solicitudes nuevas",
+      value: data.leads.filter((l) => l.status === "nuevo").length,
+      tab: "solicitudes" as Tab,
+    },
+    { label: "Proyectos activos", value: active, tab: "proyectos" as Tab },
+    { label: "Clientes", value: byRole("cliente"), tab: "usuarios" as Tab },
+    {
+      label: "Equipo (admin + funcionarios)",
+      value: byRole("admin") + byRole("funcionario"),
+      tab: "usuarios" as Tab,
+    },
   ];
   return (
     <>
       <div className="stats">
         {cards.map((c) => (
-          <button type="button" key={c.label} className="stat" onClick={() => go(c.tab)}>
+          <button
+            type="button"
+            key={c.label}
+            className="stat"
+            onClick={() => go(c.tab)}
+          >
             <span>{c.label}</span>
             <strong>{c.value}</strong>
           </button>
@@ -160,7 +213,11 @@ function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
             <div key={s} className="status-bar">
               <StatusBadge status={s} />
               <div className="bar">
-                <i style={{ width: `${data.projects.length ? (n / data.projects.length) * 100 : 0}%` }} />
+                <i
+                  style={{
+                    width: `${data.projects.length ? (n / data.projects.length) * 100 : 0}%`,
+                  }}
+                />
               </div>
               <span>{n}</span>
             </div>
@@ -172,18 +229,28 @@ function Summary({ data, go }: { data: Data; go: (t: Tab) => void }) {
 }
 
 // ---------- Solicitudes del formulario ----------
-function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged: () => Promise<void> }) {
-  const [filter, setFilter] = useState<LeadStatus | ''>('');
-  const [error, setError] = useState('');
+function Leads({
+  leads,
+  me,
+  onChanged,
+}: {
+  leads: Lead[];
+  me: Profile;
+  onChanged: () => Promise<void>;
+}) {
+  const [filter, setFilter] = useState<LeadStatus | "">("");
+  const [error, setError] = useState("");
   const shown = filter ? leads.filter((l) => l.status === filter) : leads;
 
   async function change(id: string, status: LeadStatus) {
-    setError('');
+    setError("");
     try {
       await updateLead(id, status, me.id);
       await onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No pudimos actualizar la solicitud.');
+      setError(
+        e instanceof Error ? e.message : "No pudimos actualizar la solicitud.",
+      );
     }
   }
 
@@ -193,7 +260,10 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
         <h3 className="panel-h">Solicitudes del sitio</h3>
         <label className="field field-inline">
           <span>Estado</span>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as LeadStatus | '')}>
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as LeadStatus | "")}
+          >
             <option value="">Todos</option>
             {(Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).map((s) => (
               <option key={s} value={s}>
@@ -205,7 +275,10 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
       </div>
       {error && <p className="form-msg form-msg-error">{error}</p>}
       {shown.length === 0 ? (
-        <p className="empty">No hay solicitudes {filter && `con estado "${LEAD_STATUS_LABEL[filter]}"`}.</p>
+        <p className="empty">
+          No hay solicitudes{" "}
+          {filter && `con estado "${LEAD_STATUS_LABEL[filter]}"`}.
+        </p>
       ) : (
         <ul className="cards">
           {shown.map((l) => (
@@ -228,7 +301,7 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
                   rel="noopener noreferrer"
                   href={whatsappUrl(
                     l.whatsapp_phone,
-                    `Hola ${l.name.split(' ')[0]}, te escribimos de ALMN Projects por tu consulta en nuestro sitio.`,
+                    `Hola ${l.name.split(" ")[0]}, te escribimos de ALMN Projects por tu consulta en nuestro sitio.`,
                   )}
                 >
                   <MessageCircle size={16} /> Responder por WhatsApp
@@ -236,7 +309,12 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
               )}
               <label className="field field-inline">
                 <span>Estado</span>
-                <select value={l.status} onChange={(e) => void change(l.id, e.target.value as LeadStatus)}>
+                <select
+                  value={l.status}
+                  onChange={(e) =>
+                    void change(l.id, e.target.value as LeadStatus)
+                  }
+                >
                   {(Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).map((s) => (
                     <option key={s} value={s}>
                       {LEAD_STATUS_LABEL[s]}
@@ -253,31 +331,49 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
 }
 
 // ---------- Proyectos ----------
-function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged: () => Promise<void> }) {
-  const [filter, setFilter] = useState<ProjectStatus | ''>('');
+function Projects({
+  data,
+  me,
+  onChanged,
+}: {
+  data: Data;
+  me: Profile;
+  onChanged: () => Promise<void>;
+}) {
+  const [filter, setFilter] = useState<ProjectStatus | "">("");
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState('');
-  const staff = useMemo(() => data.profiles.filter((p) => p.role !== 'cliente' && p.active), [data.profiles]);
-  const clients = useMemo(() => data.profiles.filter((p) => p.role === 'cliente' && p.active), [data.profiles]);
-  const shown = filter ? data.projects.filter((p) => p.status === filter) : data.projects;
+  const [error, setError] = useState("");
+  const staff = useMemo(
+    () => data.profiles.filter((p) => p.role !== "cliente" && p.active),
+    [data.profiles],
+  );
+  const clients = useMemo(
+    () => data.profiles.filter((p) => p.role === "cliente" && p.active),
+    [data.profiles],
+  );
+  const shown = filter
+    ? data.projects.filter((p) => p.status === filter)
+    : data.projects;
 
   async function create(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const get = (k: string) => text(f, k);
-    setError('');
+    setError("");
     try {
       await createProject({
-        client_id: get('client_id'),
-        title: get('title'),
-        service: get('service'),
-        description: get('description'),
+        client_id: get("client_id"),
+        title: get("title"),
+        service: get("service"),
+        description: get("description"),
       });
       setCreating(false);
       await onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No pudimos crear el proyecto.');
+      setError(
+        err instanceof Error ? err.message : "No pudimos crear el proyecto.",
+      );
     }
   }
 
@@ -287,7 +383,10 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
         <h3 className="panel-h">Proyectos</h3>
         <label className="field field-inline">
           <span>Estado</span>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as ProjectStatus | '')}>
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as ProjectStatus | "")}
+          >
             <option value="">Todos</option>
             {(Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[]).map((s) => (
               <option key={s} value={s}>
@@ -296,7 +395,11 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
             ))}
           </select>
         </label>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating((v) => !v)}>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => setCreating((v) => !v)}
+        >
           <Plus size={16} /> Nuevo proyecto
         </button>
       </div>
@@ -307,7 +410,9 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
             <span>Cliente</span>
             <select name="client_id" required defaultValue="">
               <option value="" disabled>
-                {clients.length ? 'Selecciona un cliente' : 'No hay clientes registrados'}
+                {clients.length
+                  ? "Selecciona un cliente"
+                  : "No hay clientes registrados"}
               </option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -333,7 +438,11 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
             <textarea name="description" rows={3} maxLength={4000} />
           </label>
           <div className="span-2 form-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCreating(false)}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setCreating(false)}
+            >
               Cancelar
             </button>
             <button type="submit" className="btn btn-primary btn-sm">
@@ -345,11 +454,14 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
       {error && <p className="form-msg form-msg-error">{error}</p>}
 
       {shown.length === 0 ? (
-        <p className="empty">No hay proyectos {filter && `con estado "${PROJECT_STATUS_LABEL[filter]}"`}.</p>
+        <p className="empty">
+          No hay proyectos{" "}
+          {filter && `con estado "${PROJECT_STATUS_LABEL[filter]}"`}.
+        </p>
       ) : (
         <ul className="cards">
           {shown.map((p) => (
-            <li key={p.id} className={`card ${open === p.id ? 'is-open' : ''}`}>
+            <li key={p.id} className={`card ${open === p.id ? "is-open" : ""}`}>
               <button
                 type="button"
                 className="card-toggle"
@@ -360,13 +472,19 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
                   <strong>{p.title}</strong>
                   <span className="muted">
                     {p.client?.full_name || p.client?.email}
-                    {p.assignee && ` · Responsable: ${p.assignee.full_name || p.assignee.email}`}
+                    {p.assignee &&
+                      ` · Responsable: ${p.assignee.full_name || p.assignee.email}`}
                   </span>
                 </div>
                 <StatusBadge status={p.status} />
               </button>
               {open === p.id && (
-                <ProjectDetail project={p} me={me} staff={staff} onChanged={() => void onChanged()} />
+                <ProjectDetail
+                  project={p}
+                  me={me}
+                  staff={staff}
+                  onChanged={() => void onChanged()}
+                />
               )}
             </li>
           ))}
@@ -377,19 +495,36 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
 }
 
 // ---------- Usuarios (solo admin) ----------
-function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; onChanged: () => Promise<void> }) {
-  const [filter, setFilter] = useState<Role | ''>('');
-  const [error, setError] = useState('');
+function Users({
+  profiles,
+  me,
+  onChanged,
+}: {
+  profiles: Profile[];
+  me: Profile;
+  onChanged: () => Promise<void>;
+}) {
+  const [filter, setFilter] = useState<Role | "">("");
+  const [error, setError] = useState("");
   const shown = filter ? profiles.filter((p) => p.role === filter) : profiles;
 
-  async function change(p: Profile, fields: Parameters<typeof setProfileAccess>[1]) {
-    if (fields.active === false && !window.confirm(`¿Desactivar el acceso de ${p.full_name || p.email}?`)) return;
-    setError('');
+  async function change(
+    p: Profile,
+    fields: Parameters<typeof setProfileAccess>[1],
+  ) {
+    if (
+      fields.active === false &&
+      !window.confirm(`¿Desactivar el acceso de ${p.full_name || p.email}?`)
+    )
+      return;
+    setError("");
     try {
       await setProfileAccess(p.id, fields);
       await onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No pudimos actualizar el usuario.');
+      setError(
+        e instanceof Error ? e.message : "No pudimos actualizar el usuario.",
+      );
     }
   }
 
@@ -399,7 +534,10 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
         <h3 className="panel-h">Usuarios y accesos</h3>
         <label className="field field-inline">
           <span>Rol</span>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as Role | '')}>
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as Role | "")}
+          >
             <option value="">Todos</option>
             {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
               <option key={r} value={r}>
@@ -409,9 +547,11 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
           </select>
         </label>
       </div>
+      <NewClientForm onCreated={onChanged} />
       <p className="muted small">
-        Las personas se registran en <code>/acceso</code> como clientes. Desde aquí puedes cambiarles el rol a
-        funcionario o administrador, o desactivar su acceso.
+        Los clientes también pueden registrarse solos en <code>/acceso</code>.
+        Desde aquí puedes cambiar el rol a funcionario o administrador, o
+        desactivar un acceso.
       </p>
       {error && <p className="form-msg form-msg-error">{error}</p>}
       <div className="table-wrap">
@@ -429,19 +569,21 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
             {shown.map((p) => {
               const self = p.id === me.id;
               return (
-                <tr key={p.id} className={p.active ? '' : 'is-off'}>
+                <tr key={p.id} className={p.active ? "" : "is-off"}>
                   <td>
-                    <strong>{p.full_name || '—'}</strong>
+                    <strong>{p.full_name || "—"}</strong>
                     <span className="muted">{p.email}</span>
                   </td>
-                  <td>{p.company || '—'}</td>
+                  <td>{p.company || "—"}</td>
                   <td>{formatDate(p.created_at)}</td>
                   <td>
                     <select
                       aria-label={`Rol de ${p.email}`}
                       value={p.role}
                       disabled={self}
-                      onChange={(e) => void change(p, { role: e.target.value as Role })}
+                      onChange={(e) =>
+                        void change(p, { role: e.target.value as Role })
+                      }
                     >
                       {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                         <option key={r} value={r}>
@@ -457,7 +599,7 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
                       disabled={self}
                       onClick={() => void change(p, { active: !p.active })}
                     >
-                      {p.active ? 'Desactivar' : 'Reactivar'}
+                      {p.active ? "Desactivar" : "Reactivar"}
                     </button>
                   </td>
                 </tr>
@@ -473,12 +615,16 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
 // ---------- Registro de notificaciones (solo admin) ----------
 function Notifications() {
   const [rows, setRows] = useState<NotificationRow[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   useEffect(() => {
     listNotifications()
       .then(setRows)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No pudimos cargar el registro.'));
+      .catch((e: unknown) =>
+        setError(
+          e instanceof Error ? e.message : "No pudimos cargar el registro.",
+        ),
+      );
   }, []);
 
   return (
@@ -487,8 +633,8 @@ function Notifications() {
         <h3 className="panel-h">Notificaciones por email</h3>
       </div>
       <p className="muted small">
-        Avisos automáticos enviados con Resend. Los pendientes salen solos cuando la clave de Resend y el dominio del
-        sitio están configurados.
+        Avisos automáticos enviados con Resend. Los pendientes salen solos
+        cuando la clave de Resend y el dominio del sitio están configurados.
       </p>
       {error && <p className="form-msg form-msg-error">{error}</p>}
       {rows === null ? (
@@ -511,13 +657,20 @@ function Notifications() {
                 <tr key={n.id}>
                   <td>{EVENT_LABEL[n.event] ?? n.event}</td>
                   <td>
-                    <strong>{n.recipient?.full_name || '—'}</strong>
+                    <strong>{n.recipient?.full_name || "—"}</strong>
                     <span className="muted">{n.recipient?.email}</span>
                   </td>
                   <td>{formatDate(n.created_at)}</td>
                   <td>
-                    <span className={`notif-status-${n.status}`}>{n.status}</span>
-                    {n.last_error && <small className="muted"> · {n.last_error.slice(0, 80)}</small>}
+                    <span className={`notif-status-${n.status}`}>
+                      {n.status}
+                    </span>
+                    {n.last_error && (
+                      <small className="muted">
+                        {" "}
+                        · {n.last_error.slice(0, 80)}
+                      </small>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -526,5 +679,197 @@ function Notifications() {
         </div>
       )}
     </section>
+  );
+}
+
+// ---------- Alta de clientes (solo admin) ----------
+function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<
+    (NewClientResult & { name: string; whatsapp: string }) | null
+  >(null);
+  const [copied, setCopied] = useState(false);
+
+  async function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const rawWa = text(f, "whatsapp_phone");
+    const whatsapp = normalizePhone(rawWa);
+    setError("");
+    if (rawWa && !whatsapp) {
+      setError(
+        "Revisa el WhatsApp: usa el formato internacional, por ejemplo +54 9 11 2233 4455.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const name = text(f, "full_name");
+      const res = await createClientAccount({
+        email: text(f, "email"),
+        full_name: name,
+        company: text(f, "company"),
+        phone: text(f, "phone"),
+        whatsapp_phone: whatsapp,
+      });
+      setDone({ ...res, name, whatsapp });
+      setCopied(false);
+      await onCreated();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No pudimos crear el cliente.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const accessText = done
+    ? done.password
+      ? `Hola ${done.name.split(" ")[0]}, te creamos el acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nEmail: ${done.email}\nContraseña temporal: ${done.password}\nAl ingresar te pediremos elegir una nueva.`
+      : `Hola ${done.name.split(" ")[0]}, te dimos acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nIngresa con tu email ${done.email} y tu contraseña habitual.`
+    : "";
+
+  if (!open) {
+    return (
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => setOpen(true)}
+        >
+          <Plus size={16} /> Nuevo cliente
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card new-client">
+      {done ? (
+        <div className="new-client-done">
+          <p className="form-msg form-msg-ok">
+            {done.existing
+              ? "Le dimos acceso al portal a una cuenta existente."
+              : "Cliente creado."}{" "}
+            {done.emailed
+              ? "Le enviamos un email de bienvenida."
+              : "No se pudo enviar el email de bienvenida: compártele el acceso."}
+          </p>
+          {done.password && (
+            <p>
+              Contraseña temporal:{" "}
+              <code className="temp-pass">{done.password}</code>
+              <br />
+              <small className="muted">
+                Solo se muestra ahora. El cliente deberá cambiarla en su primer
+                ingreso.
+              </small>
+            </p>
+          )}
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(accessText)
+                  .then(() => setCopied(true))
+              }
+            >
+              {copied ? "Copiado" : "Copiar acceso"}
+            </button>
+            {done.whatsapp && (
+              <a
+                className="btn btn-wa btn-sm"
+                href={whatsappUrl(done.whatsapp, accessText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle size={16} /> Enviar por WhatsApp
+              </a>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setDone(null)}
+            >
+              Crear otro
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setDone(null);
+                setOpen(false);
+              }}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="form-grid" onSubmit={submit}>
+          <h4 className="detail-h span-2">Nuevo cliente</h4>
+          <label className="field">
+            <span>Nombre completo</span>
+            <input
+              name="full_name"
+              required
+              minLength={2}
+              maxLength={120}
+              autoComplete="off"
+            />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input
+              name="email"
+              type="email"
+              required
+              maxLength={254}
+              autoComplete="off"
+            />
+          </label>
+          <label className="field">
+            <span>Empresa (opcional)</span>
+            <input name="company" maxLength={120} autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>Teléfono (opcional)</span>
+            <input name="phone" type="tel" maxLength={40} autoComplete="off" />
+          </label>
+          <label className="field">
+            <span>WhatsApp (opcional)</span>
+            <input
+              name="whatsapp_phone"
+              type="tel"
+              maxLength={20}
+              placeholder="+54 9 11 2233 4455"
+              autoComplete="off"
+            />
+          </label>
+          <div className="span-2 form-actions">
+            {error && <span className="form-msg form-msg-error">{error}</span>}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setOpen(false)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={busy}
+            >
+              {busy ? "Creando…" : "Crear cliente"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

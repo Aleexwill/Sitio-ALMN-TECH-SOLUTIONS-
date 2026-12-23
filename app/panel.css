@@ -712,3 +712,19 @@ li.card:has(.card-toggle) {
     flex-wrap: wrap;
   }
 }
+
+/* Alta de clientes */
+.new-client {
+  margin-bottom: 18px;
+}
+.new-client-done {
+  display: grid;
+  gap: 12px;
+}
+.temp-pass {
+  font: 600 15px var(--font-mono);
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  user-select: all;
+}
