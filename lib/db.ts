@@ -319,10 +319,20 @@ export interface NewClientResult {
   existing: boolean;
   password: string | null;
   emailed: boolean;
+  email_error?: string | null;
 }
 
 export async function createClientAccount(c: NewClient): Promise<NewClientResult> {
-  const { data, error } = await supabase().functions.invoke<NewClientResult>('web-create-client', { body: c });
+  return invokeAccess({ ...c });
+}
+
+/** Nuevo acceso (contraseña temporal) para un usuario existente; opcionalmente lo envía por email. */
+export async function resetAccess(id: string, sendEmail: boolean): Promise<NewClientResult> {
+  return invokeAccess({ action: 'reset', id, send_email: sendEmail });
+}
+
+async function invokeAccess(body: Record<string, unknown>): Promise<NewClientResult> {
+  const { data, error } = await supabase().functions.invoke<NewClientResult>('web-create-client', { body });
   if (error) {
     // El cuerpo del error trae el mensaje en español de la función.
     const ctx = (error as { context?: Response }).context;

@@ -1,7 +1,7 @@
 'use client';
 import '../panel.css';
-import { Fragment, useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
-import { MessageCircle, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { KeyRound, MessageCircle, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
@@ -13,6 +13,7 @@ import {
   ROLE_LABEL,
   EVENT_LABEL,
   createClientAccount,
+  resetAccess,
   emailTest,
   getSettings,
   saveSetting,
@@ -420,6 +421,7 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
   const [filter, setFilter] = useState<Role | ''>('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [resetting, setResetting] = useState<string | null>(null);
 
   async function saveData(p: Profile, e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -541,8 +543,27 @@ function Users({ profiles, me, onChanged }: { profiles: Profile[]; me: Profile; 
                       >
                         <Pencil size={15} />
                       </button>
+                      {!self && (
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-edit"
+                          aria-label={`Enviar acceso a ${p.full_name || p.email}`}
+                          title="Enviar acceso"
+                          aria-expanded={resetting === p.id}
+                          onClick={() => setResetting(resetting === p.id ? null : p.id)}
+                        >
+                          <KeyRound size={15} />
+                        </button>
+                      )}
                     </td>
                   </tr>
+                  {resetting === p.id && (
+                    <tr className="edit-row">
+                      <td colSpan={6} aria-label={`Enviar acceso a ${p.full_name || p.email}`}>
+                        <ResetAccess user={p} onClose={() => setResetting(null)} />
+                      </td>
+                    </tr>
+                  )}
                   {editing === p.id && (
                     <tr className="edit-row">
                       <td colSpan={6} aria-label={`Editar datos de ${p.full_name || p.email}`}>
@@ -660,7 +681,6 @@ function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<(NewClientResult & { name: string; whatsapp: string }) | null>(null);
-  const [copied, setCopied] = useState(false);
 
   async function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -683,7 +703,6 @@ function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
         whatsapp_phone: whatsapp,
       });
       setDone({ ...res, name, whatsapp });
-      setCopied(false);
       await onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos crear el cliente.');
@@ -691,12 +710,6 @@ function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
       setBusy(false);
     }
   }
-
-  const accessText = done
-    ? done.password
-      ? `Hola ${done.name.split(' ')[0]}, te creamos el acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nEmail: ${done.email}\nContraseña temporal: ${done.password}\nAl ingresar te pediremos elegir una nueva.`
-      : `Hola ${done.name.split(' ')[0]}, te dimos acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nIngresa con tu email ${done.email} y tu contraseña habitual.`
-    : '';
 
   if (!open) {
     return (
@@ -711,53 +724,21 @@ function NewClientForm({ onCreated }: { onCreated: () => Promise<void> }) {
   return (
     <div className="card new-client">
       {done ? (
-        <div className="new-client-done">
-          <p className="form-msg form-msg-ok">
-            {done.existing ? 'Le dimos acceso al portal a una cuenta existente.' : 'Cliente creado.'}{' '}
-            {done.emailed
-              ? 'Le enviamos un email de bienvenida.'
-              : 'No se pudo enviar el email de bienvenida: compártele el acceso.'}
-          </p>
-          {done.password && (
-            <p>
-              Contraseña temporal: <code className="temp-pass">{done.password}</code>
-              <br />
-              <small className="muted">Solo se muestra ahora. El cliente deberá cambiarla en su primer ingreso.</small>
-            </p>
-          )}
-          <div className="form-actions">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => void navigator.clipboard.writeText(accessText).then(() => setCopied(true))}
-            >
-              {copied ? 'Copiado' : 'Copiar acceso'}
-            </button>
-            {done.whatsapp && (
-              <a
-                className="btn btn-wa btn-sm"
-                href={whatsappUrl(done.whatsapp, accessText)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle size={16} /> Enviar por WhatsApp
-              </a>
-            )}
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setDone(null)}>
-              Crear otro
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setDone(null);
-                setOpen(false);
-              }}
-            >
-              Cerrar
-            </button>
-          </div>
-        </div>
+        <AccessShare result={done} name={done.name} whatsapp={done.whatsapp}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setDone(null)}>
+            Crear otro
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setDone(null);
+              setOpen(false);
+            }}
+          >
+            Cerrar
+          </button>
+        </AccessShare>
       ) : (
         <form className="form-grid" onSubmit={submit}>
           <h4 className="detail-h span-2">Nuevo cliente</h4>
@@ -957,5 +938,132 @@ function Settings({ me }: { me: Profile }) {
         </div>
       </form>
     </section>
+  );
+}
+
+/** Traduce los rechazos habituales de Resend a un mensaje corto. */
+function emailErrorText(err: string) {
+  if (/testing emails to your own email/i.test(err)) {
+    return 'con el remitente de prueba, Resend solo entrega a tu propia dirección. Verifica tu dominio en Resend y configura el remitente en Configuración.';
+  }
+  if (/domain is not verified/i.test(err)) return 'el dominio del remitente no está verificado en Resend.';
+  return `${err}.`;
+}
+
+// ---------- Compartir un acceso (alta o nuevo acceso) ----------
+function AccessShare({
+  result,
+  name,
+  whatsapp,
+  reset = false,
+  children,
+}: {
+  result: NewClientResult;
+  name: string;
+  whatsapp: string;
+  reset?: boolean;
+  children?: ReactNode;
+}) {
+  const [copied, setCopied] = useState(false);
+  const first = name.split(' ')[0];
+  const accessText = result.password
+    ? `Hola ${first}, ${reset ? 'te enviamos un nuevo acceso' : 'te creamos el acceso'} al portal de ALMN Projects: ${window.location.origin}/acceso\nEmail: ${result.email}\nContraseña temporal: ${result.password}\nAl ingresar te pediremos elegir una nueva.`
+    : `Hola ${first}, te dimos acceso al portal de ALMN Projects: ${window.location.origin}/acceso\nIngresa con tu email ${result.email} y tu contraseña habitual.`;
+  const head = reset
+    ? 'Nuevo acceso generado. La contraseña anterior ya no funciona.'
+    : result.existing
+      ? 'Le dimos acceso al portal a una cuenta existente.'
+      : 'Cliente creado.';
+  const mail = result.emailed
+    ? 'Se lo enviamos por email.'
+    : result.email_error
+      ? `No se pudo enviar por email: ${emailErrorText(result.email_error)} Compártelo por otro medio.`
+      : '';
+
+  return (
+    <div className="new-client-done">
+      <p className={`form-msg ${result.email_error ? 'form-msg-error' : 'form-msg-ok'}`}>
+        {head} {mail}
+      </p>
+      {result.password && (
+        <p>
+          Contraseña temporal: <code className="temp-pass">{result.password}</code>
+          <br />
+          <small className="muted">Solo se muestra ahora. Deberá cambiarla en su primer ingreso.</small>
+        </p>
+      )}
+      <div className="form-actions">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => void navigator.clipboard.writeText(accessText).then(() => setCopied(true))}
+        >
+          {copied ? 'Copiado' : 'Copiar acceso'}
+        </button>
+        {whatsapp && (
+          <a
+            className="btn btn-wa btn-sm"
+            href={whatsappUrl(whatsapp, accessText)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={16} /> Enviar por WhatsApp
+          </a>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Nuevo acceso para un usuario existente ----------
+function ResetAccess({ user, onClose }: { user: Profile; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<NewClientResult | null>(null);
+
+  async function generate(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const sendEmail = new FormData(e.currentTarget).get('send_email') === 'on';
+    setBusy(true);
+    setError('');
+    try {
+      setResult(await resetAccess(user.id, sendEmail));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos generar el acceso.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (result) {
+    return (
+      <AccessShare result={result} name={user.full_name || user.email} whatsapp={user.whatsapp_phone} reset>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          Cerrar
+        </button>
+      </AccessShare>
+    );
+  }
+
+  return (
+    <form className="reset-access" onSubmit={generate}>
+      <p>
+        Se generará una <strong>contraseña temporal nueva</strong> para {user.full_name || user.email} y la actual
+        dejará de funcionar. Al ingresar deberá elegir una propia.
+      </p>
+      <label className="check">
+        <input type="checkbox" name="send_email" defaultChecked /> Enviarlo también por email a {user.email}
+      </label>
+      <div className="form-actions">
+        {error && <span className="form-msg form-msg-error">{error}</span>}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          Cancelar
+        </button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+          {busy ? 'Generando…' : 'Generar acceso'}
+        </button>
+      </div>
+    </form>
   );
 }
