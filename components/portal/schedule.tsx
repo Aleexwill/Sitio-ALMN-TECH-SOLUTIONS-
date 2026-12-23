@@ -17,6 +17,7 @@ import {
   type StageStatus,
 } from '@/lib/db';
 import { text } from '@/lib/form';
+import { NotifyClient } from './notify-client';
 
 const STAGES = Object.keys(STAGE_STATUS_LABEL) as StageStatus[];
 const DAY = 86_400_000;
@@ -164,6 +165,7 @@ export function ProjectSchedule({ project, me, onChanged }: { project: Project; 
             con el cliente
           </label>
         )}
+        {isStaff && shared && <NotifyClient project={project} kind="cronograma" id={project.id} />}
       </div>
 
       <ProgressBar value={progress} />

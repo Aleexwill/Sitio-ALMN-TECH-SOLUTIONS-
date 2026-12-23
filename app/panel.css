@@ -1076,3 +1076,332 @@ td:has(> .icon-btn) {
   display: block;
   max-width: 420px;
 }
+.docs-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.docs-form > p,
+.docs-form > .docs-kind,
+.docs-form .span-2 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.docs-kind {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  border: 0;
+  padding: 0;
+}
+.docs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.docs-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.docs-list li.is-private {
+  border-style: dashed;
+}
+.docs-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.docs-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.doc-viewer {
+  margin-top: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--background);
+}
+.doc-viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.doc-viewer-bar > div {
+  display: flex;
+  gap: 6px;
+}
+.doc-viewer iframe {
+  display: block;
+  width: 100%;
+  height: 70vh;
+  border: 0;
+  background: #fff;
+}
+.doc-viewer:fullscreen iframe {
+  height: calc(100vh - 50px);
+}
+.doc-viewer-loading {
+  padding: 16px;
+}
+@media (max-width: 640px) {
+  .docs-form {
+    grid-template-columns: 1fr;
+  }
+  .docs-list li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.btn.btn-xs {
+  padding: 4px 10px;
+  font-size: 13px;
+  min-height: 0;
+  gap: 4px;
+}
+.notify-client {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.notify-client > .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.notify-client-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.links-list li {
+  flex-wrap: wrap;
+}
+.doc-workspace {
+  margin-top: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--background);
+}
+.doc-workspace .doc-viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.doc-workspace .doc-viewer-bar > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.doc-workspace-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+.doc-workspace.is-link .doc-workspace-body {
+  grid-template-columns: 1fr;
+}
+.doc-frame {
+  position: relative;
+  border-right: 1px solid var(--line);
+}
+.doc-frame iframe {
+  display: block;
+  width: 100%;
+  height: 72vh;
+  border: 0;
+  background: #fff;
+}
+.doc-frame.is-picking iframe {
+  outline: 3px solid var(--accent, #1a8cff);
+  outline-offset: -3px;
+}
+.doc-workspace:fullscreen .doc-frame iframe {
+  height: calc(100vh - 50px);
+}
+.doc-workspace:fullscreen .doc-thread {
+  max-height: calc(100vh - 50px);
+}
+.doc-pick-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #0a111b;
+  border: 1px solid var(--line-strong);
+  font-size: 13px;
+  z-index: 1;
+  white-space: nowrap;
+}
+.doc-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  max-height: 72vh;
+  overflow-y: auto;
+}
+.doc-workspace.is-link .doc-thread {
+  max-height: none;
+}
+.doc-thread-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.doc-thread-head h5 {
+  margin: 0;
+  font-size: 14px;
+}
+.doc-comment-form {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.doc-point-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent, #1a8cff);
+  flex-wrap: wrap;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0 4px;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.doc-comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.doc-comments > li {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.doc-comments > li.is-active {
+  border-color: #ff8a00;
+}
+.doc-comments > li.is-resolved {
+  opacity: 0.65;
+}
+.doc-comment-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.doc-pin-n {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1a8cff;
+  color: #fff;
+  font: 700 12px var(--font-mono);
+}
+li.is-active .doc-pin-n {
+  background: #ff8a00;
+}
+.doc-kind {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+}
+.doc-kind-consulta {
+  color: #7cc4ff;
+}
+.doc-kind-cambio {
+  color: #ffb066;
+}
+.doc-anchor {
+  font-size: 13px;
+  color: var(--dim);
+  font-style: italic;
+}
+.doc-body {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.doc-reply {
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+  display: grid;
+  gap: 2px;
+}
+.doc-reply-form {
+  display: grid;
+  gap: 6px;
+}
+.doc-reply-form textarea {
+  width: 100%;
+}
+.doc-comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .doc-workspace-body {
+    grid-template-columns: 1fr;
+  }
+  .doc-frame {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .doc-frame iframe {
+    height: 60vh;
+  }
+  .doc-thread {
+    max-height: none;
+  }
+}

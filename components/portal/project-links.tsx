@@ -13,6 +13,7 @@ import {
 } from '@/lib/db';
 import { text } from '@/lib/form';
 import { portalProjectUrl, whatsappUrl } from '@/lib/whatsapp';
+import { NotifyClient } from './notify-client';
 
 /** Enlaces compartidos del proyecto: el cliente los ve, el equipo los agrega y elimina. */
 export function ProjectLinks({ project, me }: { project: Project; me: Profile }) {
@@ -88,7 +89,9 @@ export function ProjectLinks({ project, me }: { project: Project; me: Profile })
       {links === null ? (
         <p className="muted">Cargando…</p>
       ) : links.length === 0 ? (
-        <p className="muted">{isStaff ? 'Todavía no compartiste enlaces en este proyecto.' : 'Aún no hay enlaces compartidos.'}</p>
+        <p className="muted">
+          {isStaff ? 'Todavía no compartiste enlaces en este proyecto.' : 'Aún no hay enlaces compartidos.'}
+        </p>
       ) : (
         <ul className="links-list">
           {links.map((l) => (
@@ -97,8 +100,14 @@ export function ProjectLinks({ project, me }: { project: Project; me: Profile })
                 <ExternalLink size={15} /> {l.title}
               </a>
               <time className="muted">{formatDate(l.created_at)}</time>
+              {isStaff && <NotifyClient project={project} kind="enlace" id={l.id} label={l.title} />}
               {isStaff && (
-                <button type="button" className="icon-btn" aria-label={`Eliminar ${l.title}`} onClick={() => void remove(l)}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`Eliminar ${l.title}`}
+                  onClick={() => void remove(l)}
+                >
                   <Trash2 size={15} />
                 </button>
               )}
