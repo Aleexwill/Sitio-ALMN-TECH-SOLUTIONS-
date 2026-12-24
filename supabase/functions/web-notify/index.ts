@@ -34,6 +34,16 @@ const esc = (s: unknown) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
+function money(amount: unknown, currency: unknown) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return `${amount ?? ''} ${currency ?? ''}`.trim();
+  try {
+    return new Intl.NumberFormat('es', { style: 'currency', currency: String(currency || 'USD') }).format(n);
+  } catch {
+    return `${n.toFixed(2)} ${currency ?? ''}`.trim();
+  }
+}
+
 function render(job: Job, site: string) {
   const p = job.payload;
   const name = job.full_name || 'hola';
@@ -117,6 +127,34 @@ function render(job: Job, site: string) {
         ],
         cta: ['Ver cronograma', `${site}/portal?vista=cronograma&proyecto=${encodeURIComponent(p.project_id ?? '')}`],
       };
+    case 'presupuesto_enviado':
+      return {
+        subject: `Presupuesto N.º ${p.number} para “${p.title}”: listo para tu aprobación`,
+        lines: [
+          `${name}, te enviamos el presupuesto “${p.quote_title}” de tu proyecto “${p.title}” por ${money(p.total, p.currency)}.`,
+          p.valid_until ? `Es válido hasta el ${p.valid_until}.` : '',
+          'Puedes revisarlo, descargarlo en PDF y aprobarlo con tu firma digital desde el portal.',
+        ].filter(Boolean),
+        cta: ['Revisar y firmar', `${site}/presupuesto?id=${encodeURIComponent(p.quote_id ?? '')}`],
+      };
+    case 'presupuesto_firmado':
+      return {
+        subject: `${p.signer} firmó el presupuesto N.º ${p.number} (${p.title})`,
+        lines: [
+          `El presupuesto “${p.quote_title}” del proyecto “${p.title}” fue aprobado y firmado por ${p.signer}.`,
+          `Total aprobado: ${money(p.total, p.currency)}.`,
+        ],
+        cta: ['Ver presupuesto', admin],
+      };
+    case 'presupuesto_rechazado':
+      return {
+        subject: `El cliente rechazó el presupuesto N.º ${p.number} (${p.title})`,
+        lines: [
+          `El presupuesto “${p.quote_title}” del proyecto “${p.title}” fue rechazado.`,
+          p.reason ? `Motivo: “${p.reason}”` : 'No indicó un motivo.',
+        ],
+        cta: ['Ver presupuesto', admin],
+      };
     case 'documento_compartido':
       return {
         subject: `Nuevo documento en “${p.title}”: ${p.doc_title}`,
@@ -147,7 +185,7 @@ function render(job: Job, site: string) {
   }
 }
 
-function html(subject: string, lines: string[], cta: string[], site: string) {
+function html(subject: string, lines: string[], cta: string[], site: string, contact = '') {
   return `<!doctype html><html lang="es"><body style="margin:0;background:#04070c;font-family:Arial,Helvetica,sans-serif;color:#e9eef5">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#0a111b;border:1px solid #24364a;border-radius:10px">
@@ -157,7 +195,7 @@ ${lines.map((l) => `<p style="font-size:15px;line-height:1.6;margin:0 0 12px;col
 </td></tr>
 <tr><td style="padding:12px 28px 28px"><a href="${esc(cta[1])}" style="display:inline-block;background:#1a8cff;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:4px;font-size:15px">${esc(cta[0])}</a></td></tr>
 </table>
-<p style="font-size:12px;color:#5f6f83;margin:16px 0 0">ALMN Projects · Soluciones tecnológicas. Puedes desactivar estos emails desde tu portal.</p>
+<p style="font-size:12px;color:#5f6f83;margin:16px 0 0">ALMN Projects · Soluciones tecnológicas${contact ? ` · ${esc(contact)}` : ''}. Puedes desactivar estos emails desde tu portal.</p>
 </td></tr></table></body></html>`;
 }
 
@@ -173,6 +211,7 @@ Deno.serve(async () => {
   const setting = (k: string) => settings?.find((s) => s.key === k)?.value;
   const site = (Deno.env.get('SITE_URL') ?? setting('site_url') ?? '').replace(/\/+$/, '');
   const from = Deno.env.get('NOTIFY_FROM') ?? setting('notify_from') ?? 'ALMN Projects <onboarding@resend.dev>';
+  const contact = ['company_email', 'company_phone', 'company_web'].map(setting).filter(Boolean).join(' · ');
   if (!site) return Response.json({ skipped: 'Falta site_url en web_settings; las notificaciones quedan en cola.' });
 
   const { data: jobs, error } = await db.rpc('web_claim_notifications', { p_limit: 20 });
@@ -199,8 +238,8 @@ Deno.serve(async () => {
         from,
         to: [job.email],
         subject: msg.subject,
-        html: html(msg.subject, msg.lines, msg.cta, site),
-        text: `${msg.subject}\n\n${msg.lines.join('\n\n')}\n\n${msg.cta[0]}: ${msg.cta[1]}`,
+        html: html(msg.subject, msg.lines, msg.cta, site, contact),
+        text: `${msg.subject}\n\n${msg.lines.join('\n\n')}\n\n${msg.cta[0]}: ${msg.cta[1]}${contact ? `\n\nALMN Projects · ${contact}` : ''}`,
       }),
     });
     if (res.ok) {

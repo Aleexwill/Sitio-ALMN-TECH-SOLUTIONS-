@@ -108,3 +108,38 @@ directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Respond
 - **Pantalla completa** para mostrarlo en una reunión o al compartir pantalla (en los navegadores que lo permiten).
 - **Descargar PDF** abre la ventana de impresión: elegir «Guardar como PDF». Sale en A4 apaisado, con los colores de la marca y el detalle de etapas en una página aparte.
 - Acceso: requiere sesión. El equipo ve cualquier proyecto; el cliente solo los suyos y únicamente con el cronograma compartido.
+
+## Presupuestos con firma digital
+
+- **Dónde**: en el detalle de cada proyecto (solo admin), sección **Presupuestos**. El cliente los ve en su portal, pestaña **Presupuestos**, y en `/presupuesto?id=<id>`.
+- **Asistente**: elige el tipo de proyecto (ERP, sitio web, tienda online, app/portal, sistema a medida, integración) o usa los módulos del cronograma del proyecto. Marcas los módulos y ajustas las horas, la tarifa por hora, las horas semanales del equipo y el inicio. Con eso completa:
+  - los ítems (horas × tarifa);
+  - el cronograma propuesto, con los módulos en secuencia y, si quieres, el desglose de cada uno en análisis, desarrollo y pruebas;
+  - las condiciones y la validez (15 días).
+  - Todo queda editable.
+- **Cronograma propuesto** (`web_quote_stages`): el cliente lo ve en el Gantt del presupuesto y forma parte de lo que firma. **Al firmar se copia al cronograma del proyecto**:
+  - reutiliza los módulos que ya existen con el mismo nombre y crea los que faltan;
+  - no duplica etapas;
+  - comparte el cronograma con el cliente;
+  - si se firma después del inicio previsto, corre todas las fechas para empezar ese día.
+- **Ciclo**:
+  - Borrador → **Enviar al cliente** → Pendiente de firma → Aprobado y firmado, o Rechazado (con motivo).
+  - Un enviado se puede **retirar** para editarlo.
+  - Cualquiera se puede **anular**.
+  - **Duplicar** crea otra versión como borrador.
+  - Solo los borradores se borran.
+- **Firma**: el cliente dibuja su firma (dedo, lápiz o mouse), escribe su nombre (y documento opcional) y acepta. Se guardan:
+  - la firma (PNG);
+  - el nombre y el documento;
+  - la fecha y hora;
+  - la IP;
+  - un **código de verificación** (SHA-256 del contenido firmado).
+  - El presupuesto queda bloqueado en la base; la página muestra si el contenido sigue coincidiendo con lo firmado.
+- **Avisos por email**:
+  - al cliente cuando se le envía (botón Email/WhatsApp);
+  - a los admins cuando lo firma o lo rechaza.
+- **PDF**: Descargar PDF en A4 vertical, con logo, contacto, detalle, totales con impuesto, cronograma, condiciones y bloque de firma.
+
+## Datos de la empresa
+
+En **Configuración → Datos de la empresa**: razón social, identificación fiscal, email, teléfono, web y dirección. Se muestran junto al logo en los PDF de cronogramas y presupuestos y en el pie de los emails.

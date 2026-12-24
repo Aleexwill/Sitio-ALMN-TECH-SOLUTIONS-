@@ -2635,3 +2635,682 @@ li.is-active .doc-pin-n {
     overflow: visible;
   }
 }
+
+/* ---------- Encabezado de documentos: logo y contacto ---------- */
+.doc-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(120deg, rgba(var(--blue-rgb), 0.12), transparent 60%), var(--surface);
+}
+.doc-brand img {
+  height: 64px;
+  width: auto;
+}
+.doc-contact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.doc-contact li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.doc-contact a {
+  color: inherit;
+}
+.doc-contact-name {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--foreground);
+}
+@media (max-width: 640px) {
+  .doc-brand img {
+    height: 48px;
+  }
+  .doc-contact {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* ---------- Presupuestos (equipo) ---------- */
+.quotes {
+  display: grid;
+  gap: 10px;
+}
+.quotes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.quotes-head .detail-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.quote-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.quote-list > li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+.quote-list > li.is-open {
+  border-color: rgba(var(--blue-rgb), 0.5);
+}
+.quote-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.quote-main {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.quote-reason {
+  font-size: 13px;
+  color: #ff9a9a;
+}
+.quote-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.quote-status {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.quote-borrador {
+  color: var(--muted-foreground);
+}
+.quote-enviado {
+  color: #ffd27a;
+}
+.quote-aprobado {
+  color: #7ee2a8;
+}
+.quote-rechazado,
+.quote-vencido {
+  color: #ff9a9a;
+}
+.quote-anulado {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.quote-notify {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn.btn-danger {
+  background: #c43d3d;
+  color: #fff;
+}
+.btn.btn-danger:hover {
+  background: #d84c4c;
+}
+
+.quote-editor {
+  display: grid;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.quote-assistant-open {
+  justify-self: start;
+}
+.quote-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.quote-editor-grid .span-2 {
+  grid-column: span 2;
+}
+.quote-editor-grid .span-4 {
+  grid-column: 1 / -1;
+}
+.quote-items,
+.quote-stage-rows {
+  display: grid;
+  gap: 6px;
+}
+.quote-items-head,
+.quote-item {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) 80px 80px 120px 120px auto;
+  gap: 8px;
+  align-items: start;
+}
+.quote-items-head,
+.quote-stage-head {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.quote-item input,
+.quote-stage input {
+  width: 100%;
+  min-width: 0;
+}
+.quote-item-desc {
+  display: grid;
+  gap: 4px;
+}
+.quote-item-detail {
+  font-size: 13px;
+}
+.quote-item-amount {
+  align-self: center;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.quote-item-tools {
+  display: flex;
+  gap: 4px;
+}
+.quote-item-tools .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.quote-items-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quote-stages {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+}
+.quote-stages-head {
+  display: grid;
+  gap: 2px;
+}
+.quote-stages-head h5 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+.quote-stage-head,
+.quote-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) 150px 150px auto;
+  gap: 8px;
+  align-items: center;
+}
+.quote-gantt-preview {
+  margin-top: 4px;
+}
+.quote-editor-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.quote-totals-edit {
+  display: grid;
+  gap: 10px;
+}
+.quote-tax {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 8px;
+}
+.quote-sum {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--background);
+  font-variant-numeric: tabular-nums;
+}
+.quote-sum dt {
+  color: var(--muted-foreground);
+}
+.quote-sum dd {
+  margin: 0;
+  text-align: right;
+}
+.quote-sum .quote-sum-total {
+  padding-top: 6px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* Asistente */
+.quote-assistant {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--blue-rgb), 0.45);
+  background: linear-gradient(160deg, rgba(var(--blue-rgb), 0.1), transparent 70%), var(--background);
+}
+.quote-assistant-head {
+  display: grid;
+  gap: 4px;
+}
+.quote-assistant-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cyan);
+}
+.quote-assistant-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.quote-assistant-grid .span-2 {
+  grid-column: span 2;
+}
+.assistant-modules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px;
+}
+.assistant-modules li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  opacity: 0.65;
+}
+.assistant-modules li.is-on {
+  opacity: 1;
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.assistant-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.assistant-hours input {
+  width: 70px;
+}
+.assistant-add {
+  display: flex;
+  gap: 8px;
+  max-width: 460px;
+}
+.assistant-add input {
+  flex: 1;
+}
+.assistant-options {
+  display: flex;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+}
+.assistant-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.assistant-summary {
+  margin-right: auto;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+/* Cliente */
+.client-quotes {
+  display: grid;
+  gap: 12px;
+}
+.quote-pending-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 210, 122, 0.4);
+  background: rgba(255, 210, 122, 0.08);
+  color: #ffd27a;
+}
+
+/* ---------- Documento de presupuesto ---------- */
+.quote-parties {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.quote-parties > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.quote-parties span {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.quote-parties strong {
+  font-size: 17px;
+  font-weight: 500;
+}
+.quote-parties small {
+  color: var(--muted-foreground);
+}
+.quote-big-total {
+  font-size: 26px !important;
+  color: var(--cyan);
+}
+.quote-intro,
+.quote-terms-text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.quote-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.quote-table td small {
+  display: block;
+  margin-top: 2px;
+}
+.quote-table tfoot td {
+  padding: 6px 10px;
+  border-bottom: 0;
+  text-align: right;
+  color: var(--muted-foreground);
+}
+.quote-table tfoot .quote-total-row td {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.quote-signed {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(126, 226, 168, 0.45);
+  background: rgba(126, 226, 168, 0.06);
+  break-inside: avoid;
+}
+.quote-signed.is-rejected {
+  border-color: rgba(255, 154, 154, 0.45);
+  background: rgba(255, 154, 154, 0.06);
+}
+.quote-signed h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+}
+.quote-signed p {
+  margin: 0;
+}
+.quote-signed-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.quote-signature {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.quote-signature img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+  border-bottom: 2px solid #0b1a33;
+}
+.quote-signature figcaption {
+  display: grid;
+  font-weight: 600;
+}
+.quote-signature small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.quote-signed dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.quote-signed dt {
+  color: var(--muted-foreground);
+}
+.quote-signed dd {
+  margin: 0;
+  min-width: 0;
+}
+.quote-hash {
+  font-size: 11px;
+  word-break: break-all;
+}
+.quote-ok,
+.quote-bad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.quote-ok {
+  color: #7ee2a8;
+}
+.quote-bad {
+  color: #ff9a9a;
+}
+.quote-sign {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--blue-rgb), 0.5);
+  background: var(--surface);
+  scroll-margin-top: 80px;
+}
+.quote-sign h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 20px;
+}
+.quote-sign-form {
+  display: grid;
+  gap: 12px;
+}
+.quote-sign-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.field-label {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.signature-pad {
+  position: relative;
+  height: 190px;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.signature-pad canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.signature-line {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 40px;
+  border-top: 1px dashed #9aa6b5;
+  padding-top: 4px;
+  font-size: 12px;
+  color: #6b7787;
+  pointer-events: none;
+}
+.btn.signature-clear {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #eef2f7;
+  color: #23364d;
+  border-color: #cfd8e3;
+}
+.quote-accept {
+  align-items: flex-start;
+  line-height: 1.5;
+}
+.quote-reject {
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 860px) {
+  .quote-editor-grid,
+  .quote-assistant-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quote-editor-bottom,
+  .quote-parties,
+  .quote-signed-grid,
+  .quote-sign-fields {
+    grid-template-columns: 1fr;
+  }
+  .quote-items-head,
+  .quote-stage-head {
+    display: none;
+  }
+  .quote-item {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .quote-item-desc {
+    grid-column: 1 / -1;
+  }
+  .quote-item-amount {
+    grid-column: 1 / 3;
+    text-align: left;
+  }
+  .quote-stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+}
+
+@media print {
+  .doc-brand {
+    padding: 12px 16px;
+  }
+  .doc-brand img {
+    height: 52px;
+  }
+  .quote-parties {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .quote-signed-grid {
+    grid-template-columns: 260px 1fr;
+  }
+  .quote-doc .quote-schedule {
+    break-before: page;
+  }
+  .quote-doc .present-detail {
+    break-before: auto;
+  }
+}
+/* Presupuesto en A4 vertical (el cronograma sigue en apaisado). */
+@page presupuesto {
+  size: A4 portrait;
+  margin: 12mm;
+}
+@media print {
+  .quote-doc-page {
+    page: presupuesto;
+  }
+}
+.quote-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(126, 226, 168, 0.08);
+}
+/* En el cronograma propuesto todavía no hay estados: sin etiquetas ni leyenda de estado. */
+.quote-schedule .gantt-label .stage,
+.quote-schedule .gantt-legend,
+.quote-gantt-preview .gantt-label .stage,
+.quote-gantt-preview .gantt-legend {
+  display: none;
+}

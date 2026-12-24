@@ -1,4 +1,5 @@
 'use client';
+import { ProjectQuotes } from '@/components/portal/quotes';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import {
   PROJECT_STATUS_LABEL,
@@ -154,6 +155,8 @@ export function ProjectDetail({
           <WhatsAppNotify project={project} />
         </div>
       )}
+
+      {isStaff && <ProjectQuotes project={project} me={me} />}
 
       <ProjectSchedule project={project} me={me} onChanged={onChanged} />
 

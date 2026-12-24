@@ -36,6 +36,7 @@ import {
   type NotificationRow,
   type LeadStatus,
   type Profile,
+  type SettingKey,
   type Project,
   type ProjectStatus,
   type Role,
@@ -1007,6 +1008,8 @@ function Settings({ me }: { me: Profile }) {
 
   return (
     <section className="settings">
+      <CompanySettings />
+
       <h3 className="panel-h">Envío de correos</h3>
 
       <div className="card settings-status">
@@ -1086,6 +1089,116 @@ function Settings({ me }: { me: Profile }) {
         </div>
       </form>
     </section>
+  );
+}
+
+const COMPANY_FIELDS: {
+  key: SettingKey;
+  label: string;
+  placeholder: string;
+  type?: string;
+  check?: (v: string) => boolean;
+  error?: string;
+}[] = [
+  { key: 'company_name', label: 'Nombre o razón social', placeholder: 'ALMN Projects' },
+  { key: 'company_tax_id', label: 'CUIT / RUC / identificación fiscal', placeholder: 'CUIT 20-12345678-9' },
+  {
+    key: 'company_email',
+    label: 'Email de contacto',
+    placeholder: 'contacto@tudominio.com',
+    type: 'email',
+    check: (v) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v),
+    error: 'Revisa el email de contacto.',
+  },
+  {
+    key: 'company_phone',
+    label: 'Teléfono / WhatsApp',
+    placeholder: '+54 9 11 2233 4455',
+    type: 'tel',
+    check: (v) => /^\+?[0-9 ()-]{6,24}$/.test(v),
+    error: 'Revisa el teléfono: solo números, espacios, guiones y paréntesis, con + al inicio si quieres.',
+  },
+  {
+    key: 'company_web',
+    label: 'Sitio web',
+    placeholder: 'https://almnprojects.vercel.app',
+    type: 'url',
+    check: (v) => /^https?:\/\/\S{3,200}$/.test(v),
+    error: 'El sitio web debe empezar con https://',
+  },
+  { key: 'company_address', label: 'Dirección', placeholder: 'Ciudad, provincia, país' },
+];
+
+/** Datos de la empresa: van en el encabezado y el pie de los PDF (cronograma, presupuestos) y en los emails. */
+function CompanySettings() {
+  const [values, setValues] = useState<Partial<Record<SettingKey, string>> | null>(null);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getSettings()
+      .then(setValues)
+      .catch((e) => setMsg({ kind: 'error', text: e instanceof Error ? e.message : 'No pudimos cargar los datos.' }));
+  }, []);
+
+  async function save(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setMsg(null);
+    const next: Partial<Record<SettingKey, string>> = {};
+    for (const field of COMPANY_FIELDS) {
+      const v = text(f, field.key);
+      if (v && field.check && !field.check(v)) {
+        setMsg({ kind: 'error', text: field.error ?? 'Revisa los datos.' });
+        return;
+      }
+      next[field.key] = v;
+    }
+    setSaving(true);
+    try {
+      for (const field of COMPANY_FIELDS) await saveSetting(field.key, next[field.key] ?? '');
+      setValues(next);
+      setMsg({ kind: 'ok', text: 'Datos guardados. Ya aparecen en los PDF y en el pie de los emails.' });
+    } catch (err) {
+      setMsg({ kind: 'error', text: err instanceof Error ? err.message : 'No pudimos guardar los datos.' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <h3 className="panel-h">Datos de la empresa</h3>
+      <p className="muted small">
+        Aparecen junto al logo en los PDF de cronogramas y presupuestos, y en el pie de los emails.
+      </p>
+      {values && (
+        <form className="card form-grid" onSubmit={save}>
+          {COMPANY_FIELDS.map((field) => (
+            <label key={field.key} className="field">
+              <span>{field.label}</span>
+              <input
+                name={field.key}
+                type={field.type ?? 'text'}
+                defaultValue={values[field.key] ?? ''}
+                placeholder={field.placeholder}
+                maxLength={200}
+              />
+            </label>
+          ))}
+          <div className="span-2 form-actions">
+            {msg && (
+              <span className={`form-msg form-msg-${msg.kind}`} role="status">
+                {msg.text}
+              </span>
+            )}
+            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar datos'}
+            </button>
+          </div>
+        </form>
+      )}
+    </>
   );
 }
 
