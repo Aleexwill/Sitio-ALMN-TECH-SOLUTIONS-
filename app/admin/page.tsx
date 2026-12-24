@@ -5,6 +5,7 @@ import { KeyRound, MessageCircle, Pencil, Plus, RefreshCw, RotateCcw } from 'luc
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { AdminBilling, BillingSummary } from '@/components/portal/billing';
+import { AdminQuotes } from '@/components/portal/quotes';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { ProgressBar } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
@@ -49,6 +50,7 @@ type Tab =
   | 'resumen'
   | 'solicitudes'
   | 'proyectos'
+  | 'presupuestos'
   | 'cobros'
   | 'usuarios'
   | 'notificaciones'
@@ -115,6 +117,7 @@ function AdminPanel({ me }: { me: Profile }) {
     },
     ...(me.role === 'admin'
       ? [
+          { id: 'presupuestos' as Tab, label: 'Presupuestos' },
           { id: 'cobros' as Tab, label: 'Cobros' },
           { id: 'usuarios' as Tab, label: 'Usuarios' },
           { id: 'notificaciones' as Tab, label: 'Notificaciones' },
@@ -159,6 +162,8 @@ function AdminPanel({ me }: { me: Profile }) {
         <Leads leads={data.leads} me={me} onChanged={load} />
       ) : tab === 'proyectos' ? (
         <Projects data={data} me={me} onChanged={load} />
+      ) : tab === 'presupuestos' ? (
+        <AdminQuotes projects={data.projects} me={me} />
       ) : tab === 'cobros' ? (
         <AdminBilling projects={data.projects} me={me} />
       ) : tab === 'usuarios' ? (
