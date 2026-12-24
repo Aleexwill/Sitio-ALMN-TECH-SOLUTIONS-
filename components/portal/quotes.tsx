@@ -98,7 +98,7 @@ const quoteUrl = (id: string) => `/presupuesto?id=${encodeURIComponent(id)}`;
 const CURRENCIES = ['USD', 'ARS', 'PYG', 'UYU', 'CLP', 'BRL', 'EUR', 'MXN'];
 
 // ---------- Equipo: presupuestos del proyecto ----------
-export function ProjectQuotes({ project, me }: { project: Project; me: Profile }) {
+export function ProjectQuotes({ project, me, onChanged }: { project: Project; me: Profile; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -107,10 +107,11 @@ export function ProjectQuotes({ project, me }: { project: Project; me: Profile }
   const load = useCallback(async () => {
     try {
       setQuotes(await listQuotes([project.id]));
+      onChanged?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No pudimos cargar los presupuestos.');
     }
-  }, [project.id]);
+  }, [project.id, onChanged]);
 
   useEffect(() => {
     void load();
@@ -1060,6 +1061,135 @@ function QuoteAssistant({
         </button>
       </div>
     </div>
+  );
+}
+
+// ---------- Equipo: todos los presupuestos (pestaña Presupuestos) ----------
+const FILTERS: { id: 'todos' | QuoteStatus; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'borrador', label: 'Borradores' },
+  { id: 'enviado', label: 'Pendientes de firma' },
+  { id: 'aprobado', label: 'Aprobados' },
+  { id: 'rechazado', label: 'Rechazados' },
+];
+
+export function AdminQuotes({ projects, me }: { projects: Project[]; me: Profile }) {
+  const [quotes, setQuotes] = useState<Quote[] | null>(null);
+  const [projectId, setProjectId] = useState('');
+  const [filter, setFilter] = useState<'todos' | QuoteStatus>('todos');
+  const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
+  // Estable: ProjectQuotes lo usa en sus dependencias y avisa después de cada cambio.
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const ids = projects.map((p) => p.id).join(',');
+
+  useEffect(() => {
+    let alive = true;
+    listQuotes(ids ? ids.split(',') : [])
+      .then((q) => alive && setQuotes(q))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : 'No pudimos cargar los presupuestos.'));
+    return () => {
+      alive = false;
+    };
+  }, [ids, version]);
+
+  const project = projects.find((p) => p.id === projectId) ?? null;
+  const title = (id: string) => projects.find((p) => p.id === id)?.title ?? '';
+  const shown = (quotes ?? []).filter((q) => filter === 'todos' || q.status === filter);
+  const pending = (quotes ?? []).filter((q) => q.status === 'enviado').length;
+  const active = projects.filter((p) => p.status !== 'cancelado');
+
+  return (
+    <section className="admin-quotes">
+      <div className="card admin-quotes-pick">
+        <label className="field">
+          <span>Proyecto</span>
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">Elige un proyecto para crear o editar sus presupuestos…</option>
+            {active.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+                {p.client ? ` · ${p.client.company || p.client.full_name || p.client.email}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        {project ? (
+          <ProjectQuotes key={project.id} project={project} me={me} onChanged={refresh} />
+        ) : (
+          <p className="muted small">
+            Al elegir un proyecto puedes crear un presupuesto nuevo con el asistente. También están en el detalle de
+            cada proyecto.
+          </p>
+        )}
+      </div>
+
+      <div className="admin-quotes-head">
+        <h3 className="panel-h">Todos los presupuestos</h3>
+        {pending > 0 && (
+          <span className="muted small">
+            {pending} pendiente{pending === 1 ? '' : 's'} de firma
+          </span>
+        )}
+      </div>
+      <div className="filter-chips" role="group" aria-label="Filtrar por estado">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={`chip ${filter === f.id ? 'is-active' : ''}`}
+            aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="form-msg form-msg-error">{error}</p>}
+      {quotes === null ? (
+        <p className="muted">Cargando…</p>
+      ) : shown.length === 0 ? (
+        <p className="empty">
+          {quotes.length === 0
+            ? 'Todavía no hay presupuestos. Elige un proyecto arriba y toca «Nuevo presupuesto».'
+            : 'No hay presupuestos con este estado.'}
+        </p>
+      ) : (
+        <ul className="quote-list">
+          {shown.map((q) => (
+            <li key={q.id}>
+              <div className="quote-row">
+                <div className="quote-main">
+                  <strong>
+                    {quoteNumber(q.number)} · {q.title}
+                  </strong>
+                  <span className="muted small">
+                    {title(q.project_id)} · {formatMoney(quoteTotals(q).total, q.currency)}
+                    {q.status === 'aprobado' && q.signer_name && ` · firmado por ${q.signer_name}`}
+                  </span>
+                </div>
+                <QuoteStatusBadge status={q.status} expired={isExpired(q)} />
+                <div className="quote-tools">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => {
+                      setProjectId(q.project_id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    <Pencil size={14} /> Gestionar
+                  </button>
+                  <a className="btn btn-ghost btn-xs" href={quoteUrl(q.id)} target="_blank" rel="noopener">
+                    <ExternalLink size={14} /> Ver / PDF
+                  </a>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

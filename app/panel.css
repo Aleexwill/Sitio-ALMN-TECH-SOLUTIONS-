@@ -3314,3 +3314,19 @@ li.is-active .doc-pin-n {
 .quote-gantt-preview .gantt-legend {
   display: none;
 }
+.admin-quotes {
+  display: grid;
+  gap: 14px;
+}
+.admin-quotes-pick {
+  display: grid;
+  gap: 14px;
+}
+.admin-quotes-pick > .field {
+  max-width: 560px;
+}
+.admin-quotes-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
