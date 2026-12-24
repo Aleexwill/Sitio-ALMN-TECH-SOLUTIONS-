@@ -109,6 +109,9 @@ export const EVENT_LABEL: Record<string, string> = {
   comentario_documento: 'Comentario del cliente en documento',
   consulta_documento: 'Consulta al cliente en documento',
   modulo_completado: 'Módulo completado',
+  presupuesto_enviado: 'Presupuesto enviado',
+  presupuesto_firmado: 'Presupuesto firmado',
+  presupuesto_rechazado: 'Presupuesto rechazado',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -376,7 +379,16 @@ export function formatDay(day: string) {
 }
 
 // ---------- Configuración del envío (solo admin) ----------
-export type SettingKey = 'site_url' | 'notify_from' | 'payment_info';
+export type SettingKey =
+  | 'site_url'
+  | 'notify_from'
+  | 'payment_info'
+  | 'company_name'
+  | 'company_email'
+  | 'company_phone'
+  | 'company_web'
+  | 'company_address'
+  | 'company_tax_id';
 
 export async function getSettings() {
   const rows = check(
@@ -584,7 +596,7 @@ export async function deleteDocComment(id: string) {
   check(await supabase().from('web_document_comments').delete().eq('id', id));
 }
 
-export type SharedKind = 'documento' | 'enlace' | 'cronograma';
+export type SharedKind = 'documento' | 'enlace' | 'cronograma' | 'presupuesto';
 
 /** Encola un aviso por email al cliente sobre algo ya compartido (documento, enlace o cronograma). */
 export async function notifyShared(kind: SharedKind, id: string) {
@@ -653,4 +665,18 @@ export function formatDate(iso: string) {
     month: 'short',
     year: 'numeric',
   });
+}
+
+// ---------- Datos de la empresa (encabezado de PDF y presupuestos) ----------
+export interface CompanyInfo {
+  name?: string;
+  email?: string;
+  phone?: string;
+  web?: string;
+  address?: string;
+  tax_id?: string;
+}
+
+export async function getCompanyInfo() {
+  return (check(await supabase().rpc('web_company_info')) ?? {}) as CompanyInfo;
 }

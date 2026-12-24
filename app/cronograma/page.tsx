@@ -5,6 +5,7 @@ import { ArrowLeft, Download, Maximize2, Minimize2 } from 'lucide-react';
 import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage } from '@/components/portal/panel-shell';
 import { StatusBadge } from '@/components/portal/project-detail';
+import { CompanyBrand, companyFooter, useCompanyInfo } from '@/components/portal/company';
 import { PhaseBadge, PhaseSteps, ProgressBar, StageBadge, Timeline, phaseProgress } from '@/components/portal/schedule';
 import {
   formatDay,
@@ -55,6 +56,7 @@ function Presentation({ me }: { me: Profile }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
   const [full, setFull] = useState(false);
+  const company = useCompanyInfo();
 
   useEffect(() => {
     let alive = true;
@@ -133,8 +135,8 @@ function Presentation({ me }: { me: Profile }) {
       </div>
 
       <article className="present-doc">
+        <CompanyBrand info={company} />
         <header className="present-head">
-          <img src="/almn-projects-logo.png" alt="ALMN Projects" width="397" height="143" />
           <div>
             <p className="present-kicker">Cronograma del proyecto</p>
             <h1>{project.title}</h1>
@@ -193,7 +195,7 @@ function Presentation({ me }: { me: Profile }) {
         </section>
 
         <footer className="present-foot">
-          ALMN Projects · Soluciones tecnológicas · Cronograma de «{project.title}» al {today}
+          {companyFooter(company)} · Cronograma de «{project.title}» al {today}
         </footer>
       </article>
     </div>
