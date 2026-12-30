@@ -3805,3 +3805,40 @@ li.is-active .doc-pin-n {
     grid-column: 1 / -1;
   }
 }
+
+/* Conversión de moneda en el editor de presupuestos */
+.quote-convert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(var(--blue-rgb), 0.45);
+  border-radius: 6px;
+  background: rgba(var(--blue-rgb), 0.08);
+}
+.quote-convert p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 14px;
+}
+.quote-convert-rate {
+  flex: 0 1 260px;
+}
+.quote-convert-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.quote-convert-input input {
+  flex: 1;
+  min-width: 0;
+}
+.quote-convert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
