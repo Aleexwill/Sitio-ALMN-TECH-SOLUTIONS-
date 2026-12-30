@@ -1,5 +1,6 @@
 'use client';
 import { ProjectQuotes } from '@/components/portal/quotes';
+import { ProjectTests } from '@/components/portal/tests';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import {
   PROJECT_STATUS_LABEL,
@@ -159,6 +160,7 @@ export function ProjectDetail({
       {isStaff && <ProjectQuotes project={project} me={me} />}
 
       <ProjectSchedule project={project} me={me} onChanged={onChanged} />
+      {isStaff && <ProjectTests project={project} me={me} />}
 
       <ProjectDocuments project={project} me={me} />
       <ProjectLinks project={project} me={me} />

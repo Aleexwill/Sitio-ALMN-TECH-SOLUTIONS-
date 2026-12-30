@@ -112,6 +112,8 @@ export const EVENT_LABEL: Record<string, string> = {
   presupuesto_enviado: 'Presupuesto enviado',
   presupuesto_firmado: 'Presupuesto firmado',
   presupuesto_rechazado: 'Presupuesto rechazado',
+  pruebas_pendientes: 'Casos de prueba para el cliente',
+  prueba_fallida: 'Caso de prueba con falla',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -606,7 +608,7 @@ export async function deleteDocComment(id: string) {
   check(await supabase().from('web_document_comments').delete().eq('id', id));
 }
 
-export type SharedKind = 'documento' | 'enlace' | 'cronograma' | 'presupuesto';
+export type SharedKind = 'documento' | 'enlace' | 'cronograma' | 'presupuesto' | 'pruebas';
 
 /** Encola un aviso por email al cliente sobre algo ya compartido (documento, enlace o cronograma). */
 export async function notifyShared(kind: SharedKind, id: string) {

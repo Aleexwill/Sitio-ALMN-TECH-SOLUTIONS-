@@ -7,6 +7,7 @@ import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-she
 import { AdminBilling, BillingSummary } from '@/components/portal/billing';
 import { AdminQuotes } from '@/components/portal/quotes';
 import { AdminServices } from '@/components/portal/services';
+import { AdminTests } from '@/components/portal/tests';
 import { CURRENCIES, CURRENCY_LABEL } from '@/lib/billing';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { ProgressBar } from '@/components/portal/schedule';
@@ -54,6 +55,7 @@ type Tab =
   | 'proyectos'
   | 'presupuestos'
   | 'servicios'
+  | 'pruebas'
   | 'cobros'
   | 'usuarios'
   | 'notificaciones'
@@ -118,6 +120,7 @@ function AdminPanel({ me }: { me: Profile }) {
       label: 'Proyectos',
       count: data?.projects.filter((p) => p.status === 'solicitado').length,
     },
+    { id: 'pruebas', label: 'Pruebas' },
     ...(me.role === 'admin'
       ? [
           { id: 'presupuestos' as Tab, label: 'Presupuestos' },
@@ -168,6 +171,8 @@ function AdminPanel({ me }: { me: Profile }) {
         <Projects data={data} me={me} onChanged={load} />
       ) : tab === 'presupuestos' ? (
         <AdminQuotes projects={data.projects} me={me} />
+      ) : tab === 'pruebas' ? (
+        <AdminTests projects={data.projects} me={me} />
       ) : tab === 'servicios' ? (
         <AdminServices />
       ) : tab === 'cobros' ? (

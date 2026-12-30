@@ -156,3 +156,24 @@ En **Configuración → Datos de la empresa**: razón social, identificación fi
   - La moneda predeterminada se elige en **Configuración → Datos de la empresa**.
   - Los guaraníes se muestran sin decimales («Gs. 1.500.000»).
   - El asistente sugiere una tarifa por hora según la moneda: 25 USD o Gs. 180.000.
+
+## Casos de prueba (pruebas del cliente)
+
+- **Equipo**:
+  - Carga los casos en el detalle de cada proyecto o en **Admin → Pruebas**. Cada caso tiene título, módulo opcional, prioridad, fecha límite, condiciones previas, pasos (uno por línea) y resultado esperado.
+  - Se numeran por proyecto (CP-001…) y quedan como borrador hasta que se tocan **Enviar al cliente**.
+  - Después se avisa al cliente por email o WhatsApp.
+- **Cliente**: en su portal, pestaña **Pruebas**, ve el resumen (por probar, con falla, aprobados y avance) y ejecuta cada caso.
+  - Marca **Funcionó**, **Falló** o **No pude probarlo**.
+  - En los dos últimos el comentario es obligatorio.
+  - Puede adjuntar hasta 6 capturas de 5 MB. Se guardan en el bucket privado `web-pruebas`, en `<proyecto>/<caso>/`.
+- **Falla**:
+  - El equipo recibe un email.
+  - El caso aparece en **Admin → Pruebas → Para corregir**.
+  - Al tocar **Corregido**, con un comentario de qué se arregló, el caso vuelve al cliente como intento siguiente.
+  - Un caso aprobado también se puede reabrir.
+- **Historial**: cada resultado y cada corrección quedan en `web_test_runs`.
+- **Reglas**:
+  - Los resultados solo se registran con `web_record_test_result`: solo el cliente del proyecto, solo si el caso está por probar y solo con capturas de su carpeta.
+  - Las correcciones solo con `web_retest_test_case`, y solo el equipo.
+  - Nadie puede cambiar el estado a mano.

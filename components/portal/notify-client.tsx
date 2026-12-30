@@ -23,14 +23,21 @@ export function NotifyClient({
   const first = (client?.full_name || '').split(' ')[0];
   const origin = window.location.origin;
   const url =
-    kind === 'cronograma'
-      ? `${origin}/portal?vista=cronograma&proyecto=${encodeURIComponent(project.id)}`
-      : `${origin}/portal?proyecto=${encodeURIComponent(project.id)}`;
+    kind === 'cronograma' || kind === 'pruebas'
+      ? `${origin}/portal?vista=${kind}&proyecto=${encodeURIComponent(project.id)}`
+      : kind === 'presupuesto'
+        ? `${origin}/presupuesto?id=${encodeURIComponent(id)}`
+        : `${origin}/portal?proyecto=${encodeURIComponent(project.id)}`;
   const what =
     kind === 'cronograma'
       ? `el cronograma de tu proyecto "${project.title}"`
-      : `${kind === 'documento' ? 'el documento' : 'el enlace'} "${label}" en tu proyecto "${project.title}"`;
-  const message = `Hola${first ? ` ${first}` : ''}, te escribimos de ALMN Projects. Compartimos contigo ${what}. Puedes verlo aquí: ${url}`;
+      : kind === 'presupuesto'
+        ? `el presupuesto${label ? ` "${label}"` : ''} de tu proyecto "${project.title}" para tu aprobación`
+        : `${kind === 'documento' ? 'el documento' : 'el enlace'} "${label}" en tu proyecto "${project.title}"`;
+  const message =
+    kind === 'pruebas'
+      ? `Hola${first ? ` ${first}` : ''}, te escribimos de ALMN Projects. Tienes casos de prueba para ejecutar en tu proyecto "${project.title}". Sigue los pasos y cuéntanos cómo te fue aquí: ${url}`
+      : `Hola${first ? ` ${first}` : ''}, te escribimos de ALMN Projects. Compartimos contigo ${what}. Puedes verlo aquí: ${url}`;
 
   async function email() {
     setState('sending');
