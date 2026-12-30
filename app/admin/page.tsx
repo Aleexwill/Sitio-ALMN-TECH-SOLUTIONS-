@@ -6,6 +6,8 @@ import { useSession } from '@/components/portal/use-session';
 import { Loading, PanelMessage, PanelShell } from '@/components/portal/panel-shell';
 import { AdminBilling, BillingSummary } from '@/components/portal/billing';
 import { AdminQuotes } from '@/components/portal/quotes';
+import { AdminServices } from '@/components/portal/services';
+import { CURRENCIES, CURRENCY_LABEL } from '@/lib/billing';
 import { ProjectDetail, StatusBadge } from '@/components/portal/project-detail';
 import { ProgressBar } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
@@ -44,13 +46,14 @@ import {
 } from '@/lib/db';
 import { text } from '@/lib/form';
 import { normalizePhone, whatsappUrl } from '@/lib/whatsapp';
-import { solutions } from '@/lib/site';
+import { usePublicServices } from '@/lib/services';
 
 type Tab =
   | 'resumen'
   | 'solicitudes'
   | 'proyectos'
   | 'presupuestos'
+  | 'servicios'
   | 'cobros'
   | 'usuarios'
   | 'notificaciones'
@@ -119,6 +122,7 @@ function AdminPanel({ me }: { me: Profile }) {
       ? [
           { id: 'presupuestos' as Tab, label: 'Presupuestos' },
           { id: 'cobros' as Tab, label: 'Cobros' },
+          { id: 'servicios' as Tab, label: 'Servicios' },
           { id: 'usuarios' as Tab, label: 'Usuarios' },
           { id: 'notificaciones' as Tab, label: 'Notificaciones' },
           { id: 'configuracion' as Tab, label: 'Configuración' },
@@ -164,6 +168,8 @@ function AdminPanel({ me }: { me: Profile }) {
         <Projects data={data} me={me} onChanged={load} />
       ) : tab === 'presupuestos' ? (
         <AdminQuotes projects={data.projects} me={me} />
+      ) : tab === 'servicios' ? (
+        <AdminServices />
       ) : tab === 'cobros' ? (
         <AdminBilling projects={data.projects} me={me} />
       ) : tab === 'usuarios' ? (
@@ -314,6 +320,7 @@ function Leads({ leads, me, onChanged }: { leads: Lead[]; me: Profile; onChanged
 
 // ---------- Proyectos ----------
 function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged: () => Promise<void> }) {
+  const services = usePublicServices();
   const [filter, setFilter] = useState<ProjectStatus | ''>('');
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -378,8 +385,8 @@ function Projects({ data, me, onChanged }: { data: Data; me: Profile; onChanged:
           </label>
           <label className="field">
             <span>Servicio</span>
-            <select name="service" defaultValue={solutions[0].title}>
-              {solutions.map((s) => (
+            <select name="service" key={services[0]?.id} defaultValue={services[0]?.title}>
+              {services.map((s) => (
                 <option key={s.id}>{s.title}</option>
               ))}
             </select>
@@ -1162,6 +1169,8 @@ function CompanySettings() {
     setSaving(true);
     try {
       for (const field of COMPANY_FIELDS) await saveSetting(field.key, next[field.key] ?? '');
+      next.default_currency = text(f, 'default_currency') || 'USD';
+      await saveSetting('default_currency', next.default_currency);
       setValues(next);
       setMsg({ kind: 'ok', text: 'Datos guardados. Ya aparecen en los PDF y en el pie de los emails.' });
     } catch (err) {
@@ -1191,6 +1200,17 @@ function CompanySettings() {
               />
             </label>
           ))}
+          <label className="field">
+            <span>Moneda predeterminada</span>
+            <select name="default_currency" defaultValue={values.default_currency || 'USD'}>
+              {CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {CURRENCY_LABEL[c] ?? c}
+                </option>
+              ))}
+            </select>
+            <small className="muted">Para los presupuestos y cobros nuevos. En cada uno se puede cambiar.</small>
+          </label>
           <div className="span-2 form-actions">
             {msg && (
               <span className={`form-msg form-msg-${msg.kind}`} role="status">

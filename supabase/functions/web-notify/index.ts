@@ -38,7 +38,9 @@ function money(amount: unknown, currency: unknown) {
   const n = Number(amount);
   if (!Number.isFinite(n)) return `${amount ?? ''} ${currency ?? ''}`.trim();
   try {
-    return new Intl.NumberFormat('es', { style: 'currency', currency: String(currency || 'USD') }).format(n);
+    const c = String(currency || 'USD');
+    // Guaraníes como se escriben en Paraguay: "Gs. 1.250.000".
+    return new Intl.NumberFormat(c === 'PYG' ? 'es-PY' : 'es', { style: 'currency', currency: c }).format(n);
   } catch {
     return `${n.toFixed(2)} ${currency ?? ''}`.trim();
   }

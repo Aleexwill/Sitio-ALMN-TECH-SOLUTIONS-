@@ -2,14 +2,17 @@ import { ArrowDown, ArrowUpRight, Mail, MessageCircle } from 'lucide-react';
 import { CircuitRail } from '@/components/site/circuit-rail';
 import { ContactForm } from '@/components/site/contact-form';
 import { HeroBoard } from '@/components/site/hero-board';
-import { contact, outputs, signals, solutions, steps } from '@/lib/site';
+import { SolutionsGrid } from '@/components/site/solutions-grid';
+import { contact, outputs, signals, steps } from '@/lib/site';
 
 function Node({ index, label }: { index: string; label: string }) {
   return (
     <p className="eyebrow">
       <span className="node" data-node aria-hidden="true" />
       <span className="node-index">NODO {index}</span>
-      <span className="node-sep" aria-hidden="true">/</span>
+      <span className="node-sep" aria-hidden="true">
+        /
+      </span>
       {label}
     </p>
   );
@@ -48,8 +51,7 @@ export default function Home() {
               Conectamos cada parte de tu negocio en <em>un solo circuito.</em>
             </h1>
             <p className="lead">
-              Soluciones tecnológicas que hacen fluir la información: de la idea al sistema, del dato a la
-              decisión.
+              Soluciones tecnológicas que hacen fluir la información: de la idea al sistema, del dato a la decisión.
             </p>
             <div className="actions">
               <a href="#senal" className="btn btn-primary">
@@ -73,8 +75,8 @@ export default function Home() {
             <div>
               <h2>Todo empieza con una señal.</h2>
               <p className="lead">
-                Cada proyecto nace de algo que hoy no fluye como debería. Lo detectamos antes de escribir una
-                sola línea de código.
+                Cada proyecto nace de algo que hoy no fluye como debería. Lo detectamos antes de escribir una sola línea
+                de código.
               </p>
             </div>
             <ul className="signals">
@@ -102,23 +104,7 @@ export default function Home() {
               Módulos que se combinan según tu proyecto. Cada uno resuelve una parte; juntos forman el sistema.
             </p>
           </div>
-          <div className="modules">
-            {solutions.map((m) => (
-              <article key={m.id} className="module">
-                <div className="module-top">
-                  <code>{m.id}</code>
-                  <span className="module-led" aria-hidden="true" />
-                </div>
-                <h3>{m.title}</h3>
-                <p>{m.text}</p>
-                <ul className="tags">
-                  {m.tags.map((t) => (
-                    <li key={t}>{t}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
+          <SolutionsGrid />
         </section>
 
         {/* 03 · FLUJO */}

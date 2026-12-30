@@ -23,7 +23,7 @@ import { ClientQuotes } from '@/components/portal/quotes';
 import { PhaseSteps, PresentLink, ProgressBar, StageBadge, Timeline } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
 import { text } from '@/lib/form';
-import { solutions } from '@/lib/site';
+import { usePublicServices } from '@/lib/services';
 
 export default function PortalPage() {
   const state = useSession();
@@ -366,6 +366,7 @@ function ClientProjects({
   setOpen: (id: string | null) => void;
   reload: () => Promise<void>;
 }) {
+  const services = usePublicServices();
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -407,8 +408,8 @@ function ClientProjects({
           </label>
           <label className="field span-2">
             <span>Tipo de solución</span>
-            <select name="service" defaultValue={solutions[0].title}>
-              {solutions.map((s) => (
+            <select name="service" key={services[0]?.id} defaultValue={services[0]?.title}>
+              {services.map((s) => (
                 <option key={s.id}>{s.title}</option>
               ))}
             </select>

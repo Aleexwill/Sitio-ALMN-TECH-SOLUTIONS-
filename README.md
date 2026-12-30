@@ -143,3 +143,16 @@ directo ya escritos. Las solicitudes del formulario con WhatsApp tienen "Respond
 ## Datos de la empresa
 
 En **Configuración → Datos de la empresa**: razón social, identificación fiscal, email, teléfono, web y dirección. Se muestran junto al logo en los PDF de cronogramas y presupuestos y en el pie de los emails.
+
+## Servicios y moneda
+
+- **Admin → Servicios**: el catálogo de servicios (`web_services`).
+  - Puedes agregar, editar, reordenar, ocultar y borrar.
+  - Cada servicio tiene nombre, descripción, etiquetas y un precio de referencia opcional (por h, mes, proyecto…) en la moneda que elijas.
+  - Los activos se muestran en la sección **Soluciones** del sitio y en los selectores de servicio al crear o solicitar un proyecto. Se leen con `web_public_services()`, que no expone los precios.
+  - En el editor de presupuestos, **+ Agregar un servicio…** suma el servicio como ítem, con su precio si la moneda coincide.
+- **Moneda**:
+  - Presupuestos y cobros se pueden hacer en dólares (USD), guaraníes (PYG) y otras monedas.
+  - La moneda predeterminada se elige en **Configuración → Datos de la empresa**.
+  - Los guaraníes se muestran sin decimales («Gs. 1.500.000»).
+  - El asistente sugiere una tarifa por hora según la moneda: 25 USD o Gs. 180.000.

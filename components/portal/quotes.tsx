@@ -20,6 +20,7 @@ import { Timeline } from '@/components/portal/schedule';
 import { NotifyClient } from '@/components/portal/notify-client';
 import {
   formatDay,
+  getDefaultCurrency,
   listPhases,
   listSchedule,
   type Profile,
@@ -35,7 +36,9 @@ import {
   nextMonday,
   type AssistantModule,
 } from '@/lib/quote-assistant';
-import { formatMoney } from '@/lib/billing';
+import { CURRENCIES, CURRENCY_LABEL, currencyDecimals, formatMoney } from '@/lib/billing';
+import { listServices, type Service } from '@/lib/services';
+import { servicePrice } from '@/components/portal/services';
 import {
   QUOTE_STATUS_LABEL,
   createQuote,
@@ -95,7 +98,10 @@ export function quoteScheduleView(
 }
 
 const quoteUrl = (id: string) => `/presupuesto?id=${encodeURIComponent(id)}`;
-const CURRENCIES = ['USD', 'ARS', 'PYG', 'UYU', 'CLP', 'BRL', 'EUR', 'MXN'];
+const stepFor = (currency: string) => (currencyDecimals(currency) === 0 ? '1' : '0.01');
+/** Tarifa por hora sugerida en el asistente según la moneda. */
+const DEFAULT_RATE: Record<string, string> = { USD: '25', PYG: '180000', EUR: '25' };
+const defaultRate = (currency: string) => DEFAULT_RATE[currency] ?? '';
 
 // ---------- Equipo: presupuestos del proyecto ----------
 export function ProjectQuotes({ project, me, onChanged }: { project: Project; me: Profile; onChanged?: () => void }) {
@@ -134,7 +140,8 @@ export function ProjectQuotes({ project, me, onChanged }: { project: Project; me
 
   async function create() {
     await run(async () => {
-      const id = await createQuote(project.id, me.id, { title: `Presupuesto · ${project.title}` });
+      const currency = await getDefaultCurrency();
+      const id = await createQuote(project.id, me.id, { title: `Presupuesto · ${project.title}`, currency });
       setEditing(id);
     });
   }
@@ -366,6 +373,12 @@ function QuoteEditor({
   const [saving, setSaving] = useState(false);
   const [stages, setStages] = useState<StageRow[]>(() => quote.stages.map((st) => newStage(st)));
   const [assistant, setAssistant] = useState(quote.items.length === 0);
+  const [services, setServices] = useState<Service[]>([]);
+  useEffect(() => {
+    listServices()
+      .then(setServices)
+      .catch(() => undefined);
+  }, []);
   const setStage = (key: string, patch: Partial<QuoteStageFields>) =>
     setStages((ss) => ss.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const moveStage = (i: number, d: number) =>
@@ -433,6 +446,30 @@ function QuoteEditor({
     tax_rate: Number(f.tax_rate) || 0,
     items: filled.map((r) => ({ quantity: Number(r.quantity) || 0, unit_price: Number(r.unit_price) || 0 })),
   });
+
+  function addService(id: string) {
+    const sv = services.find((x) => x.id === id);
+    if (!sv) return;
+    const samePrice = sv.price !== null && sv.currency === f.currency;
+    setRows((rs) => [
+      ...rs.filter((r) => r.description.trim()),
+      newRow({
+        description: sv.title,
+        detail: sv.description,
+        quantity: 1,
+        unit: sv.price_unit,
+        unit_price: samePrice ? Number(sv.price) : 0,
+      }),
+    ]);
+    setMsg(
+      sv.price !== null && !samePrice
+        ? {
+            kind: 'error',
+            text: `El precio de referencia de «${sv.title}» está en ${sv.currency} (${servicePrice(sv)}): completa el precio en ${f.currency}.`,
+          }
+        : null,
+    );
+  }
 
   async function fromModules() {
     try {
@@ -529,6 +566,7 @@ function QuoteEditor({
         <QuoteAssistant
           projectId={projectId}
           currency={f.currency}
+          onCurrency={(currency) => setF((cur) => ({ ...cur, currency }))}
           hasContent={filled.length > 0 || stages.length > 0}
           onApply={applyAssistant}
           onClose={() => setAssistant(false)}
@@ -551,7 +589,9 @@ function QuoteEditor({
           <span>Moneda</span>
           <select value={f.currency} onChange={set('currency')}>
             {[...new Set([f.currency, ...CURRENCIES])].map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {CURRENCY_LABEL[c] ?? c}
+              </option>
             ))}
           </select>
         </label>
@@ -615,7 +655,7 @@ function QuoteEditor({
               aria-label={`Precio unitario del ítem ${i + 1}`}
               type="number"
               min="0"
-              step="0.01"
+              step={stepFor(f.currency)}
               inputMode="decimal"
               value={r.unit_price}
               onChange={(e) => setRow(r.key, { unit_price: e.target.value as unknown as number })}
@@ -665,6 +705,23 @@ function QuoteEditor({
           >
             <Layers size={14} /> Agregar los módulos del cronograma
           </button>
+          {services.length > 0 && (
+            <select
+              className="quote-service-pick"
+              aria-label="Agregar un servicio del catálogo"
+              value=""
+              onChange={(e) => addService(e.target.value)}
+            >
+              <option value="">+ Agregar un servicio…</option>
+              {services.map((sv) => (
+                <option key={sv.id} value={sv.id}>
+                  {sv.title}
+                  {sv.price !== null ? ` · ${servicePrice(sv)}` : ''}
+                  {sv.active ? '' : ' (oculto)'}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -800,7 +857,7 @@ function QuoteEditor({
             <input
               type="number"
               min="0"
-              step="0.01"
+              step={stepFor(f.currency)}
               inputMode="decimal"
               value={f.discount}
               onChange={set('discount')}
@@ -872,19 +929,27 @@ const toRows = (list: AssistantModule[]): ModuleRow[] =>
 function QuoteAssistant({
   projectId,
   currency,
+  onCurrency,
   hasContent,
   onApply,
   onClose,
 }: {
   projectId: string;
   currency: string;
+  onCurrency: (currency: string) => void;
   hasContent: boolean;
   onApply: (r: ReturnType<typeof buildQuote>, intro: string, replace: boolean) => void;
   onClose: () => void;
 }) {
   const [template, setTemplate] = useState(QUOTE_TEMPLATES[0].id);
   const [mods, setMods] = useState<ModuleRow[]>(() => toRows(QUOTE_TEMPLATES[0].modules));
-  const [rate, setRate] = useState('25');
+  const [rate, setRate] = useState(() => defaultRate(currency) || '25');
+
+  function changeCurrency(next: string) {
+    // Si la tarifa era la sugerida para la moneda anterior, se cambia por la sugerida para la nueva.
+    if (!rate || rate === defaultRate(currency)) setRate(defaultRate(next));
+    onCurrency(next);
+  }
   const [weekly, setWeekly] = useState('30');
   const [start, setStart] = useState(nextMonday());
   const [breakdown, setBreakdown] = useState(true);
@@ -948,11 +1013,21 @@ function QuoteAssistant({
           </select>
         </label>
         <label className="field">
+          <span>Moneda</span>
+          <select value={currency} onChange={(e) => changeCurrency(e.target.value)}>
+            {[...new Set([currency, ...CURRENCIES])].map((c) => (
+              <option key={c} value={c}>
+                {CURRENCY_LABEL[c] ?? c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
           <span>Tarifa por hora ({currency})</span>
           <input
             type="number"
             min="0"
-            step="0.5"
+            step={currencyDecimals(currency) === 0 ? '1000' : '0.5'}
             inputMode="decimal"
             value={rate}
             onChange={(e) => setRate(e.target.value)}

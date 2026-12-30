@@ -5,6 +5,7 @@ import {
   CHARGE_STATUS_LABEL,
   CHARGE_TYPE_LABEL,
   CURRENCIES,
+  CURRENCY_LABEL,
   addPayment,
   chargeState,
   createCharge,
@@ -23,7 +24,7 @@ import {
   type ChargeState,
   type ChargeType,
 } from '@/lib/billing';
-import { formatDate, saveSetting, type Profile, type Project } from '@/lib/db';
+import { formatDate, getDefaultCurrency, saveSetting, type Profile, type Project } from '@/lib/db';
 import { text } from '@/lib/form';
 import { whatsappUrl } from '@/lib/whatsapp';
 
@@ -203,6 +204,10 @@ export function AdminBilling({ projects, me }: { projects: Project[]; me: Profil
   const [paying, setPaying] = useState<string | null>(null);
   const [editInfo, setEditInfo] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [currency, setCurrency] = useState('USD');
+  useEffect(() => {
+    void getDefaultCurrency().then(setCurrency);
+  }, []);
   const today = todayISO();
 
   const load = useCallback(async () => {
@@ -431,9 +436,11 @@ export function AdminBilling({ projects, me }: { projects: Project[]; me: Profil
           </label>
           <label className="field">
             <span>Moneda</span>
-            <select name="currency" defaultValue="USD">
+            <select name="currency" key={currency} defaultValue={currency}>
               {CURRENCIES.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c} value={c}>
+                  {CURRENCY_LABEL[c] ?? c}
+                </option>
               ))}
             </select>
           </label>
