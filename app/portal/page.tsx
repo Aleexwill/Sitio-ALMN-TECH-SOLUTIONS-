@@ -20,6 +20,7 @@ import {
   type ScheduleItem,
 } from '@/lib/db';
 import { ClientQuotes } from '@/components/portal/quotes';
+import { ClientTests } from '@/components/portal/tests';
 import { PhaseSteps, PresentLink, ProgressBar, StageBadge, Timeline } from '@/components/portal/schedule';
 import { ProfileForm } from '@/components/portal/profile-form';
 import { text } from '@/lib/form';
@@ -50,12 +51,13 @@ export default function PortalPage() {
   return <ClientPortal me={state.profile} />;
 }
 
-type View = 'resumen' | 'tablero' | 'proyectos' | 'cronograma' | 'presupuestos' | 'pagos' | 'datos';
+type View = 'resumen' | 'tablero' | 'proyectos' | 'cronograma' | 'pruebas' | 'presupuestos' | 'pagos' | 'datos';
 const VIEWS: { id: View; label: string }[] = [
   { id: 'resumen', label: 'Resumen' },
   { id: 'tablero', label: 'Tablero' },
   { id: 'proyectos', label: 'Proyectos' },
   { id: 'cronograma', label: 'Cronograma' },
+  { id: 'pruebas', label: 'Pruebas' },
   { id: 'presupuestos', label: 'Presupuestos' },
   { id: 'pagos', label: 'Pagos' },
   { id: 'datos', label: 'Mis datos' },
@@ -141,6 +143,8 @@ function ClientPortal({ me }: { me: Profile }) {
         <ClientBoard projects={projects} schedule={schedule} go={goTo} />
       ) : view === 'presupuestos' ? (
         <ClientQuotes projects={projects} />
+      ) : view === 'pruebas' ? (
+        <ClientTests projects={projects} />
       ) : view === 'cronograma' ? (
         <ClientSchedule projects={projects} schedule={schedule} phases={phases} />
       ) : (

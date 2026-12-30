@@ -157,6 +157,27 @@ function render(job: Job, site: string) {
         ],
         cta: ['Ver presupuesto', admin],
       };
+    case 'pruebas_pendientes': {
+      const n = Number(p.count) || 0;
+      return {
+        subject: `Tienes ${n} caso${n === 1 ? '' : 's'} de prueba para revisar en “${p.title}”`,
+        lines: [
+          `${name}, te pedimos que pruebes ${n === 1 ? 'un caso' : `${n} casos`} de tu proyecto “${p.title}”.`,
+          'En cada uno vas a ver los pasos a seguir y el resultado esperado. Cuéntanos si funcionó o, si algo falla, descríbelo y adjunta una captura: lo corregimos y te lo devolvemos para que lo pruebes otra vez.',
+        ],
+        cta: ['Ir a mis pruebas', `${site}/portal?vista=pruebas&proyecto=${encodeURIComponent(p.project_id ?? '')}`],
+      };
+    }
+    case 'prueba_fallida':
+      return {
+        subject: `${p.result === 'bloqueado' ? 'Caso bloqueado' : 'Falla reportada'}: ${p.number} “${p.case_title}” (${p.title})`,
+        lines: [
+          `El cliente ${p.result === 'bloqueado' ? 'no pudo ejecutar' : 'reportó una falla en'} el caso ${p.number} “${p.case_title}” del proyecto “${p.title}” (intento ${p.round}).`,
+          `“${p.comment}”`,
+          'Cuando esté corregido, márcalo como «Corregido» para devolvérselo y que lo pruebe otra vez.',
+        ],
+        cta: ['Ver el caso', admin],
+      };
     case 'documento_compartido':
       return {
         subject: `Nuevo documento en “${p.title}”: ${p.doc_title}`,
