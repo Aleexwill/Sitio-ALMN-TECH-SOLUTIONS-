@@ -103,6 +103,26 @@ const stepFor = (currency: string) => (currencyDecimals(currency) === 0 ? '1' : 
 const DEFAULT_RATE: Record<string, string> = { USD: '25', PYG: '180000', EUR: '25' };
 const defaultRate = (currency: string) => DEFAULT_RATE[currency] ?? '';
 
+// Cotización entre dos monedas, escrita como «1 <moneda fuerte> = X <moneda débil>» (ej. 1 USD = 7.300 Gs.).
+type Conversion = { from: string; to: string; rate: string };
+const strongFirst = (c: Conversion) =>
+  currencyDecimals(c.from) === 0 && currencyDecimals(c.to) > 0 ? [c.to, c.from] : [c.from, c.to];
+const rateKey = (c: Conversion) => `almn-cotizacion-${strongFirst(c).join('-')}`;
+function savedRate(c: Omit<Conversion, 'rate'>) {
+  try {
+    return localStorage.getItem(rateKey({ ...c, rate: '' })) ?? '';
+  } catch {
+    return '';
+  }
+}
+function convertAmount(amount: number, c: Conversion) {
+  const r = Number(c.rate.replace(/\./g, '').replace(',', '.'));
+  const [strong] = strongFirst(c);
+  const value = strong === c.from ? amount * r : amount / r;
+  const f = 10 ** currencyDecimals(c.to);
+  return Math.round(value * f) / f;
+}
+
 // ---------- Equipo: presupuestos del proyecto ----------
 export function ProjectQuotes({ project, me, onChanged }: { project: Project; me: Profile; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
@@ -431,6 +451,34 @@ function QuoteEditor({
   }
 
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const [conversion, setConversion] = useState<Conversion | null>(null);
+  function changeCurrency(next: string) {
+    const from = conversion?.from ?? f.currency;
+    setF((cur) => ({ ...cur, currency: next }));
+    const hasAmounts = rows.some((r) => Number(r.unit_price) > 0) || Number(f.discount) > 0;
+    setConversion(next === from || !hasAmounts ? null : { from, to: next, rate: savedRate({ from, to: next }) });
+  }
+  function applyConversion() {
+    if (!conversion) return;
+    const r = Number(conversion.rate.replace(/\./g, '').replace(',', '.'));
+    if (!(r > 0)) {
+      setMsg({ kind: 'error', text: 'Escribe la cotización para convertir los montos.' });
+      return;
+    }
+    setRows((rs) => rs.map((row) => ({ ...row, unit_price: convertAmount(Number(row.unit_price) || 0, conversion) })));
+    setF((cur) => ({ ...cur, discount: String(convertAmount(Number(cur.discount) || 0, conversion)) }));
+    try {
+      localStorage.setItem(rateKey(conversion), conversion.rate);
+    } catch {
+      /* sin almacenamiento local */
+    }
+    const [strong, weak] = strongFirst(conversion);
+    setMsg({
+      kind: 'ok',
+      text: `Convertimos los montos de ${conversion.from} a ${conversion.to} (1 ${strong} = ${conversion.rate} ${weak}). Revísalos y guarda el presupuesto.`,
+    });
+    setConversion(null);
+  }
   const setRow = (key: string, patch: Partial<QuoteItemFields>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const move = (i: number, d: number) =>
@@ -566,7 +614,7 @@ function QuoteEditor({
         <QuoteAssistant
           projectId={projectId}
           currency={f.currency}
-          onCurrency={(currency) => setF((cur) => ({ ...cur, currency }))}
+          onCurrency={changeCurrency}
           hasContent={filled.length > 0 || stages.length > 0}
           onApply={applyAssistant}
           onClose={() => setAssistant(false)}
@@ -587,7 +635,7 @@ function QuoteEditor({
         </label>
         <label className="field">
           <span>Moneda</span>
-          <select value={f.currency} onChange={set('currency')}>
+          <select value={f.currency} onChange={(e) => changeCurrency(e.target.value)}>
             {[...new Set([f.currency, ...CURRENCIES])].map((c) => (
               <option key={c} value={c}>
                 {CURRENCY_LABEL[c] ?? c}
@@ -595,6 +643,34 @@ function QuoteEditor({
             ))}
           </select>
         </label>
+        {conversion && (
+          <div className="span-4 quote-convert" role="group" aria-label="Convertir montos">
+            <p>
+              Los precios siguen en <strong>{CURRENCY_LABEL[conversion.from] ?? conversion.from}</strong>. ¿Los
+              convertimos a {CURRENCY_LABEL[conversion.to] ?? conversion.to}?
+            </p>
+            <label className="field quote-convert-rate">
+              <span>Cotización: 1 {strongFirst(conversion)[0]} =</span>
+              <span className="quote-convert-input">
+                <input
+                  inputMode="decimal"
+                  value={conversion.rate}
+                  onChange={(e) => setConversion({ ...conversion, rate: e.target.value })}
+                  placeholder={strongFirst(conversion)[0] === 'USD' ? 'ej. 7300' : ''}
+                />
+                {strongFirst(conversion)[1]}
+              </span>
+            </label>
+            <div className="quote-convert-actions">
+              <button type="button" className="btn btn-primary btn-xs" onClick={applyConversion}>
+                Convertir montos
+              </button>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setConversion(null)}>
+                Dejar los montos como están
+              </button>
+            </div>
+          </div>
+        )}
         <label className="field span-4">
           <span>Introducción (opcional)</span>
           <textarea
