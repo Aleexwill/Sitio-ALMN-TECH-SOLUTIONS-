@@ -2941,7 +2941,7 @@ li.is-active .doc-pin-n {
 }
 .quote-assistant-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 .quote-assistant-grid .span-2 {
@@ -3329,4 +3329,85 @@ li.is-active .doc-pin-n {
   display: flex;
   align-items: baseline;
   gap: 12px;
+}
+
+/* ---------- Servicios (Admin → Servicios) ---------- */
+.services-admin {
+  display: grid;
+  gap: 12px;
+}
+.service-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.service-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.service-row.is-hidden {
+  opacity: 0.6;
+}
+.service-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.service-main strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.service-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.service-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted-foreground);
+}
+.service-tag-off {
+  border-color: rgba(255, 196, 0, 0.4);
+  color: #ffc94d;
+}
+.service-price {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cyan);
+}
+.service-price-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr;
+  gap: 12px;
+}
+.quote-service-pick {
+  max-width: 320px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 5px 10px;
+}
+@media (max-width: 720px) {
+  .service-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .service-price-row {
+    grid-template-columns: 1fr;
+  }
 }

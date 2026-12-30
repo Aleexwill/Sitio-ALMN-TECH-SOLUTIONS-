@@ -388,7 +388,8 @@ export type SettingKey =
   | 'company_phone'
   | 'company_web'
   | 'company_address'
-  | 'company_tax_id';
+  | 'company_tax_id'
+  | 'default_currency';
 
 export async function getSettings() {
   const rows = check(
@@ -398,6 +399,15 @@ export async function getSettings() {
       .overrideTypes<{ key: SettingKey; value: string }[], { merge: false }>(),
   );
   return Object.fromEntries(rows.map((r) => [r.key, r.value])) as Partial<Record<SettingKey, string>>;
+}
+
+/** Moneda para presupuestos y cobros nuevos (Configuración → Datos de la empresa). */
+export async function getDefaultCurrency() {
+  try {
+    return (await getSettings()).default_currency || 'USD';
+  } catch {
+    return 'USD';
+  }
 }
 
 /** Guarda un valor; vacío lo borra (vuelve al predeterminado). */

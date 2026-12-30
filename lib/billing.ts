@@ -49,7 +49,31 @@ export const CHARGE_STATUS_LABEL: Record<ChargeStatus, string> = {
   pausado: 'Pausado',
   finalizado: 'Finalizado',
 };
-export const CURRENCIES = ['USD', 'ARS', 'UYU', 'PYG', 'BRL', 'CLP', 'MXN', 'PEN', 'COP', 'BOB', 'EUR'];
+export const CURRENCIES = ['USD', 'PYG', 'ARS', 'UYU', 'BRL', 'CLP', 'MXN', 'PEN', 'COP', 'BOB', 'EUR'];
+
+/** Nombre para los selectores de moneda. */
+export const CURRENCY_LABEL: Record<string, string> = {
+  USD: 'USD · Dólares',
+  PYG: 'PYG · Guaraníes',
+  ARS: 'ARS · Pesos argentinos',
+  UYU: 'UYU · Pesos uruguayos',
+  BRL: 'BRL · Reales',
+  CLP: 'CLP · Pesos chilenos',
+  MXN: 'MXN · Pesos mexicanos',
+  PEN: 'PEN · Soles',
+  COP: 'COP · Pesos colombianos',
+  BOB: 'BOB · Bolivianos',
+  EUR: 'EUR · Euros',
+};
+
+/** Monedas que se usan sin decimales (los guaraníes, por ejemplo). */
+export function currencyDecimals(currency: string) {
+  try {
+    return new Intl.NumberFormat('es', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
 const SOON_DAYS = 7;
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -140,6 +164,8 @@ export function formatMonth(period: string) {
 }
 export function formatMoney(amount: number, currency: string) {
   try {
+    // Guaraníes como se escriben en Paraguay: "Gs. 1.250.000", sin decimales.
+    if (currency === 'PYG') return new Intl.NumberFormat('es-PY', { style: 'currency', currency }).format(amount);
     return new Intl.NumberFormat('es', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
